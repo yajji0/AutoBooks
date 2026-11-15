@@ -14,3 +14,9 @@ node_modules/
 secrets.json
 Thumbs.db
 .DS_Store
+appsettings.Development.json
+appsettings.Local.json
+appsettings.*.local.json
+*.log
+logs/
+
