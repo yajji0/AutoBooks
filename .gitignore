@@ -1,0 +1,16 @@
+.vs/
+bin/
+obj/
+node_modules/
+*.user
+*.suo
+*.userosscache
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.keystore
+secrets.json
+Thumbs.db
+.DS_Store
