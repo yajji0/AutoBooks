@@ -12,9 +12,9 @@ var mongoConnectionString =
         "MongoDb:ConnectionString is missing from configuration.");
 
 var mongoDatabaseName =
-    builder.Configuration["MongoDb:AutoBooksLMS"]
+    builder.Configuration["MongoDb:DatabaseName"]
     ?? throw new InvalidOperationException(
-        "MongoDb:AutoBooksLMS is missing from configuration.");
+        "MongoDb:DatabaseName is missing from configuration.");
 
 // Register one shared MongoDB client and the AutoBooksLMS database.
 builder.Services.AddSingleton<IMongoClient>(
@@ -31,8 +31,6 @@ var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
@@ -45,7 +43,7 @@ app.MapStaticAssets();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
+    pattern: "{controller=Account}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 
