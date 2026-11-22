@@ -12,11 +12,11 @@ var mongoConnectionString =
         "MongoDb:ConnectionString is missing from configuration.");
 
 var mongoDatabaseName =
-    builder.Configuration["MongoDb:DatabaseName"]
+    builder.Configuration["MongoDb:AutoBooksLMS"]
     ?? throw new InvalidOperationException(
-        "MongoDb:DatabaseName is missing from configuration.");
-// Register one shared MongoDB client and the AutoBooksLMS database.
+        "MongoDb:AutoBooksLMS is missing from configuration.");
 
+// Register one shared MongoDB client and the AutoBooksLMS database.
 builder.Services.AddSingleton<IMongoClient>(
     _ => new MongoClient(mongoConnectionString));
 
