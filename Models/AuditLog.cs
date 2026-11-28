@@ -18,7 +18,7 @@ namespace AutoBooks.Models
         public string EntityType { get; set; } = string.Empty;
 
         [BsonElement("entityId")]
-        public string? EntityId { get; set; }
+        public ObjectId? EntityId { get; set; }
 
         [BsonElement("details")]
         public string? Details { get; set; }

@@ -45,6 +45,6 @@ namespace AutoBooks.Models
         public int RenewalCount { get; set; }
 
         [BsonElement("fineAmount")]
-        public decimal FineAmount { get; set; }
+        public decimal? FineAmount { get; set; }
     }
 }

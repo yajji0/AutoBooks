@@ -12,7 +12,20 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Views\Home\" />
+    <Folder Include="ViewModels\Discover\" />
+    <Folder Include="ViewModels\MyBooks\" />
+    <Folder Include="ViewModels\Account\" />
+    <Folder Include="ViewModels\Admin\" />
+    <Folder Include="Views\Account\" />
+    <Folder Include="Views\Admin\Inventory\" />
+    <Folder Include="Views\Admin\Deliveries\" />
+    <Folder Include="Views\Admin\AuditLogs\" />
+    <Folder Include="Views\Admin\ErrorReports\" />
+    <Folder Include="Views\Admin\Settings\" />
+    <Folder Include="Views\Admin\Patrons\" />
+    <Folder Include="Views\Admin\Overview\" />
+    <Folder Include="Views\MyBooks\" />
+    <Folder Include="Views\HowItWorks\" />
   </ItemGroup>
 
 </Project>

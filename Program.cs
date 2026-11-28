@@ -1,3 +1,4 @@
+using AutoBooks.Data;
 using MongoDB.Driver;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,6 +27,8 @@ builder.Services.AddSingleton<IMongoDatabase>(serviceProvider =>
     return client.GetDatabase(mongoDatabaseName);
 });
 
+builder.Services.AddSingleton<MongoDBContext>();
+
 var app = builder.Build();
 // Configure the HTTP request pipeline.
 
@@ -36,15 +39,10 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
-
 app.UseAuthorization();
-
 app.MapStaticAssets();
-
 app.MapControllerRoute(
-    name: "default",
-    pattern: "{controller=Account}/{action=Index}/{id?}")
+    name: "Home Page",
+    pattern: "{controller=Discover}/{action=Index}/{id?}")
     .WithStaticAssets();
-
-
 app.Run();
