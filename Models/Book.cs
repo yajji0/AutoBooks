@@ -15,7 +15,7 @@ namespace AutoBooks.Models
         public List <string> Categories { get; set; } = new();
 
         [BsonElement("coverUrl")]
-        public string? CoverUrl { get; set; }
+        public string CoverUrl { get; set; } = string.Empty;
 
         [BsonElement("description")]
         public string Description { get; set; } = string.Empty;
@@ -33,7 +33,7 @@ namespace AutoBooks.Models
         public string Isbn13 { get; set; } = string.Empty;
 
         [BsonElement("language")]
-        public string? Language { get; set; } 
+        public string Language { get; set; } = string.Empty;
 
         [BsonElement("pageCount")]
         public int PageCount { get; set; }
@@ -42,7 +42,7 @@ namespace AutoBooks.Models
         public int PublishedYear { get; set; }
 
         [BsonElement("publisher")]
-        public string? Publisher { get; set; }
+        public string Publisher { get; set; } = string.Empty;
 
         [BsonElement("subtitle")]
         public string? Subtitle { get; set; }
