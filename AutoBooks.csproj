@@ -12,7 +12,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="ViewModels\Discover\" />
     <Folder Include="ViewModels\MyBooks\" />
     <Folder Include="ViewModels\Account\" />
     <Folder Include="ViewModels\Admin\" />

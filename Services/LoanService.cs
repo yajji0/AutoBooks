@@ -1,4 +1,4 @@
-﻿nnamespace AutoBooks.Services
+﻿namespace AutoBooks.Services
 {
     public class LoanService
     {
