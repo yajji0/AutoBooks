@@ -9,9 +9,109 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/AutoBooks.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <main role="main">
+
+<!-- Main page Background & Vertical Stack Layout -->
+<body class="bg-[#FAF8F5] text-stone-900 min-h-screen flex flex-col">
+
+<!-- Top Navigation Bar -->
+    <nav class="bg-white border-b border-stone-200 px-8 py-4 flex items-center justify-between">
+        
+<!-- Logo + Navigation Links -->
+        <div class="flex items-center gap-8">
+            
+<!-- Brand Logo image-->
+            <a href="/" class="flex items-center gap-2.5 font-bold text-lg text-[#184532]">
+                <span class="bg-[#184532] text-white p-2 rounded-xl flex items-center justify-center">
+                    <svg 
+                    fill="none" 
+                    viewBox="0 0 24 24" 
+                    stroke-width="2" 
+                    stroke="currentColor" 
+                    class="w-5 h-5">
+                        <path 
+                        stroke-linecap="round" 
+                        stroke-linejoin="round" 
+                        d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+                    </svg>
+                </span>
+                AutoBooks
+            </a>
+
+<!-- Main Page Links -->
+            <div class="flex items-center gap-6 text-sm font-medium text-stone-600">
+                <a href="/Discover" class="text-emerald-900 border-b-2 border-emerald-900 pb-1">Discover</a>
+                <a href="/MyBooks" class="hover:text-emerald-900">My books</a>
+                <a href="/HowItWorks" class="hover:text-emerald-900">How it works</a>
+            </div>
+        </div>
+
+<!-- Location, Notification Bell, Login Button -->
+        <div class="flex items-center gap-3 text-sm">
+            
+<!-- Clickable Location Selector Button -->
+            <button 
+            type="button" 
+            class="flex items-center gap-1.5 text-stone-700 hover:text-emerald-900 hover:bg-stone-100 px-3 py-1.5 rounded-lg transition cursor-pointer" 
+            title="Change location">
+
+<!-- Pin Icon -->
+                <svg 
+                fill="none" 
+                viewBox="0 0 24 24" 
+                stroke-width="1.5" 
+                stroke="currentColor" 
+                class="w-4 h-4 text-emerald-800">
+                    <path 
+                    stroke-linecap="round" 
+                    stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                </svg>
+                <span 
+                class="font-medium">Bulacan, SJDM</span>
+
+<!-- Dropdown Arrow Icon right side of location -->
+                <svg 
+                fill="none" 
+                viewBox="0 0 24 24" 
+                stroke-width="2" stroke="currentColor" 
+                class="w-3.5 h-3.5 text-stone-700">
+                    <path 
+                    stroke-linecap="round" 
+                    stroke-linejoin="round" 
+                    d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                </svg>
+            </button>
+
+<!-- Notification Bell Button -->
+            <button 
+            type="button" 
+            class="relative p-2 text-stone-600 hover:text-emerald-900 rounded-full hover:bg-stone-100 cursor-pointer" 
+            title="Notifications">
+
+<!-- Bell Icon -->
+                <svg 
+                fill="none" 
+                viewBox="0 0 24 24" 
+                stroke-width="1.5" 
+                stroke="currentColor" 
+                class="w-5 h-5">
+                    <path 
+                    stroke-linecap="round" 
+                    stroke-linejoin="round" 
+                    d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
+                </svg>
+            </button>
+
+<!-- Login / Sign Up Button -->
+            <a href="/Account/Login" class="bg-[#184532] text-white px-4 py-2 rounded-lg font-medium hover:bg-emerald-800">
+                Log in / Sign up
+            </a>
+        </div>
+    </nav>
+
+<!-- Dynamic Page Area (Individual pages) -->
+    <main role="main" class="flex-1 max-w-[1440px] w-full mx-auto px-8 py-8">
         @RenderBody()
     </main>
+
 </body>
 </html>

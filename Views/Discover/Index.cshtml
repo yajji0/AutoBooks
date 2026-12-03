@@ -1,1 +1,531 @@
-﻿<h1>Discover Books</h1>
+﻿<!-- Hero Banner Container (Soft Sage-Cream Card with Two Columns) -->
+    <section class="bg-[#EEF1EC] border border-stone-200/80 rounded-2xl p-8 flex flex-col lg:flex-row justify-between gap-8">
+
+<!-- Left Column: Eyebrow Tag, Main Heading, Subtitle & Search Bar -->
+    <div class="flex-1 max-w-2xl">
+
+<!-- Small Uppercase Tagline -->
+        <p class="text-[11px] font-bold tracking-wider uppercase text-[#184532] mb-2">
+            YOUR NEXT CHAPTER IS CLOSER THAN YOU THINK
+        </p>
+
+<!-- Main Title -->
+        <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight mb-2">
+            Find a book. Visit a library.
+        </h1>
+
+<!-- Subtitle -->
+        <p class="text-sm text-stone-600 mb-6">
+            Real books, nearby shelves. Reserve online and pick up in person.
+        </p>
+
+<!-- White Search Bar Box -->
+        <form 
+        action="/Discover" 
+        method="get" 
+        class="bg-white border border-stone-200 rounded-xl p-1.5 flex items-center shadow-xs">
+
+<!-- Search Magnifying Glass Icon -->
+            <span class="pl-3 pr-2 text-stone-400">
+                <svg 
+                fill="none" 
+                viewBox="0 0 24 24" 
+                stroke-width="2" 
+                stroke="currentColor" 
+                class="w-5 h-5">
+                    <path 
+                    stroke-linecap="round" 
+                    stroke-linejoin="round" 
+                    d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                </svg>
+            </span>
+
+<!-- Search Input Field -->
+            <input 
+            type="text" 
+            name="query" 
+            placeholder="Search by title, author, or ISBN" 
+            class="w-full text-sm text-stone-800 placeholder-stone-400 focus:outline-none bg-transparent py-2" />
+
+<!-- Dark Green Submit Button -->
+            <button 
+            type="submit" 
+            class="bg-[#184532] text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:bg-emerald-800 transition shrink-0 cursor-pointer">
+                Find books
+            </button>
+        </form>
+    </div>
+
+<!-- Vertical Divider Line (Visible on Desktop) + Right Column: Location Status -->
+        <div class="lg:border-l lg:border-stone-300/80 lg:pl-8 flex flex-col justify-between min-w-[260px]">
+        <div>
+
+<!-- Header with Pin Icon -->
+            <div class="flex items-center gap-1.5 text-sm font-semibold text-stone-900 mb-3">
+                <svg 
+                fill="none" 
+                viewBox="0 0 24 24" 
+                stroke-width="1.8" 
+                stroke="currentColor" 
+                class="w-4 h-4 text-[#184532]">
+                    <path 
+                    stroke-linecap="round" 
+                    stroke-linejoin="round" 
+                    d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                </svg>
+                <span>A good read, just a walk away.</span>
+            </div>
+
+<!-- Location Status Badge -->
+            <p class="text-xs font-medium text-[#184532] mb-1">
+                Location enabled
+            </p>
+
+<!-- Active City / Municipality Name -->
+            <h2 class="font-serif text-xl text-stone-900 mb-1">
+                Bulacan, San Jose Del Monte
+            </h2>
+
+<!-- Branch Count Info -->
+            <p class="text-xs text-stone-500">
+                Searching 8 branches within 5 miles
+            </p>
+        </div>
+
+<!-- Change Location Action -->
+        <button 
+        type="button" 
+        class="mt-4 inline-flex items-center gap-3 text-xs font-semibold text-[#184532] hover:text-emerald-700 cursor-pointer w-fit">
+            <span>Change location</span>
+            <svg 
+            fill="none" 
+            viewBox="0 0 24 24" 
+            stroke-width="2" 
+            stroke="currentColor" 
+            class="w-3.5 h-3.5">
+                <path 
+                stroke-linecap="round" 
+                stroke-linejoin="round" 
+                d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+            </svg>
+        </button>
+    </div>
+</section>
+
+
+
+<!-- filter Grid -->
+<div class="mt-8 flex flex-col lg:flex-row gap-8 items-start">
+
+<!-- Filter Sidebar (Fixed 256px width on desktop) -->
+    <aside class="w-full lg:w-64 shrink-0 space-y-6">
+        
+<!-- Title + Reset Link -->
+        <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-stone-900">Refine your search</h2>
+            <button 
+            type="reset" 
+            class="text-xs font-medium text-[#184532] hover:underline cursor-pointer">
+                Reset
+            </button>
+        </div>
+
+<!-- Availability Toggle Switch -->
+        <div class="pt-2 border-t border-stone-200/80">
+            <p class="text-[11px] font-bold tracking-wider uppercase text-stone-500 mb-3">
+                AVAILABILITY
+            </p>
+            <label class="inline-flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" class="sr-only peer" />
+
+<!-- Availability icon & text -->
+                <div class="w-10 h-5 bg-stone-200 rounded-full peer peer-checked:bg-[#184532] relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+                <span class="text-sm text-stone-700">Available now only</span>
+            </label>
+        </div>
+
+        <div class="space-y-4">
+
+<!-- Author Filter -->
+            <div>
+                <label class="block text-sm font-medium text-stone-800 mb-1.5">Author</label>
+                <select class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm text-stone-500 focus:outline-none focus:border-[#184532] cursor-pointer">
+                    <option value="">All authors</option>
+                </select>
+            </div>
+
+<!-- Language Filter -->
+            <div>
+                <label class="block text-sm font-medium text-stone-800 mb-1.5">Language</label>
+                <select class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm text-stone-500 focus:outline-none focus:border-[#184532] cursor-pointer">
+                    <option value="">All languages</option>
+                </select>
+            </div>
+
+<!-- Genre Filter -->
+            <div>
+                <label class="block text-sm font-medium text-stone-800 mb-1.5">Genre</label>
+                <select class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm text-stone-500 focus:outline-none focus:border-[#184532] cursor-pointer">
+                    <option value="">All genres</option>
+                </select>
+            </div>
+
+<!-- Category Filter -->
+            <div>
+                <label class="block text-sm font-medium text-stone-800 mb-1.5">Category</label>
+                <select class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm text-stone-500 focus:outline-none focus:border-[#184532] cursor-pointer">
+                    <option value="">All categories</option>
+                </select>
+            </div>
+        </div>
+
+<!-- Pages Range Slider -->
+        <div>
+            <label class="block text-sm font-medium text-stone-800 mb-3">Pages</label>
+            
+<!-- Visual Dual-Handle Track -->
+            <div class="relative flex items-center py-2">
+                <div class="w-full h-1 bg-stone-200 rounded-full relative">
+
+<!-- Green Range Line -->
+                    <div class="absolute left-[10%] right-[20%] h-1 bg-[#184532] rounded-full"></div>
+
+<!-- Left Circle -->
+                    <span class="w-4 h-4 bg-white border-2 border-[#184532] rounded-full absolute left-[10%] -top-1.5 shadow-xs cursor-pointer"></span>
+
+<!-- Right Circle -->
+                    <span class="w-4 h-4 bg-white border-2 border-[#184532] rounded-full absolute right-[20%] -top-1.5 shadow-xs cursor-pointer"></span>
+                </div>
+            </div>
+
+<!-- Min / Max Page Labels -->
+            <div class="flex items-center justify-between text-xs text-stone-500 mt-1">
+                <span>50 pages</span>
+                <span>600+ pages</span>
+            </div>
+        </div>
+
+<!-- Bottom Promo Card: Made for real-world reading -->
+        <div class="bg-[#EEF1EC] rounded-xl p-4 space-y-1.5">
+
+<!-- Small Green Open Book Icon -->
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-5 h-5 text-[#184532]">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+            </svg>
+            <p class="text-xs font-semibold text-stone-900">Made for real-world reading</p>
+            <p class="text-xs text-stone-500">Reserve here. Read offline.</p>
+        </div>
+    </aside>
+
+<!-- Book Grid Area fixed to the right -->
+    <div class="flex-1 w-full">
+
+
+
+<!-- Top Title + Sort Dropdown -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div>
+        <h2 class="font-serif text-2xl text-stone-900">On shelves near you</h2>
+        <p class="text-xs text-stone-500 mt-0.5">24 books across 8 local branches</p>
+    </div>
+
+<!-- Sort Selector -->
+    <div class="flex items-center gap-2 text-xs text-stone-700">
+        <span class="text-stone-500">Sort:</span>
+        <select class="bg-transparent font-semibold text-stone-900 focus:outline-none cursor-pointer pr-1">
+            <option value="nearest">Nearest first</option>
+            <option value="title">Title (A–Z)</option>
+            <option value="available">Available first</option>
+        </select>
+    </div>
+</div>
+
+<!-- 3-Column Book Cards Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+
+<!-- Book Card 1: Available -->
+    <div class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:shadow-sm transition">
+        <div>
+
+<!-- Soft Tinted Top Preview Area with Styled Book Cover -->
+            <div class="bg-[#E9ECE6] h-44 flex items-center justify-center p-4">
+                <div class="w-24 h-36 bg-[#13383A] rounded-r-md rounded-l-xs shadow-md p-2.5 flex flex-col justify-between text-white border-l-4 border-[#0C2628]">
+                    <p class="font-serif text-[10px] leading-tight tracking-wide uppercase text-stone-200">
+                        THE<br>SILVER<br>EYES
+                    </p>
+                    <p class="text-[6px] uppercase tracking-widest text-stone-400">SCOTT CAWTHON</p>
+                </div>
+            </div>
+
+<!-- Book Details -->
+            <div class="p-4 pb-2">
+                <h3 class="font-semibold text-sm text-stone-900 line-clamp-1">The Silver Eyes</h3>
+                <p class="text-xs text-stone-600 mt-0.5">Scott Cawthon</p>
+                <p class="text-[11px] text-stone-400 mt-0.5">Horror fiction · 384 pages</p>
+
+<!-- Availability Status (Green) -->
+                <div class="flex items-center gap-1.5 mt-3 text-xs font-medium text-emerald-700">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                    <span>Available</span>
+                </div>
+            </div>
+        </div>
+
+<!-- Bottom Footer: Branch Distance + Reserve Action -->
+        <div class="px-4 pb-4 pt-2 flex items-center justify-between text-xs">
+            <span class="text-stone-400">Central Library · 0.4 mi</span>
+            <a href="/Book/Details/1" class="font-semibold text-[#184532] hover:underline">
+                Reserve →
+            </a>
+        </div>
+    </div>
+
+<!-- Book Card 2: Available -->
+    <div class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:shadow-sm transition">
+        <div>
+            <div class="bg-[#EAEBE3] h-44 flex items-center justify-center p-4">
+                <div class="w-24 h-36 bg-[#EFE6D5] rounded-r-md rounded-l-xs shadow-md p-2.5 flex flex-col justify-between text-stone-800 border-l-4 border-[#D6C8B0]">
+                    <p class="font-serif text-[9px] leading-tight uppercase text-stone-700">
+                        MINECRAFT:<br>GUIDE TO<br>REDSTONE
+                    </p>
+                    <p class="text-[6px] uppercase tracking-widest text-stone-500">MOJANG AB</p>
+                </div>
+            </div>
+
+            <div class="p-4 pb-2">
+                <h3 class="font-semibold text-sm text-stone-900 line-clamp-1">Minecraft: Guide to Redstone</h3>
+                <p class="text-xs text-stone-600 mt-0.5">Mojang AB</p>
+                <p class="text-[11px] text-stone-400 mt-0.5">Gaming · 96 pages</p>
+
+                <div class="flex items-center gap-1.5 mt-3 text-xs font-medium text-emerald-700">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                    <span>Available</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-4 pb-4 pt-2 flex items-center justify-between text-xs">
+            <span class="text-stone-400">Central Library · 0.4 mi</span>
+            <a href="/Book/Details/2" class="font-semibold text-[#184532] hover:underline">
+                Reserve →
+            </a>
+        </div>
+    </div>
+
+<!-- Book Card 3: Reserved (Amber Status + View Link) -->
+    <div class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:shadow-sm transition">
+        <div>
+            <div class="bg-[#F2EAE6] h-44 flex items-center justify-center p-4">
+                <div class="w-24 h-36 bg-[#C2653C] rounded-r-md rounded-l-xs shadow-md p-2.5 flex flex-col justify-between text-white border-l-4 border-[#994B29]">
+                    <p class="font-serif text-[9px] leading-tight uppercase text-orange-50">
+                        DIARY<br>OF A<br>WIMPY KID
+                    </p>
+                    <p class="text-[6px] uppercase tracking-widest text-orange-200">JEFF KINNEY</p>
+                </div>
+            </div>
+
+            <div class="p-4 pb-2">
+                <h3 class="font-semibold text-sm text-stone-900 line-clamp-1">Diary of a Wimpy Kid</h3>
+                <p class="text-xs text-stone-600 mt-0.5">Jeff Kinney</p>
+                <p class="text-[11px] text-stone-400 mt-0.5">Realistic fiction · 226 pages</p>
+
+<!-- Reserved Status (Amber/Orange) -->
+                <div class="flex items-center gap-1.5 mt-3 text-xs font-medium text-amber-600">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                    <span>Reserved</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-4 pb-4 pt-2 flex items-center justify-between text-xs">
+            <span class="text-stone-400 truncate max-w-[140px]">Ortigas Foundation Library · 1.2 mi</span>
+            <a href="/Book/Details/3" class="font-semibold text-stone-800 hover:underline shrink-0">
+                View →
+            </a>
+        </div>
+    </div>
+
+<!-- Book Card 4: Available -->
+    <div class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:shadow-sm transition">
+        <div>
+            <div class="bg-[#EFECE2] h-44 flex items-center justify-center p-4">
+                <div class="w-24 h-36 bg-[#C7AA52] rounded-r-md rounded-l-xs shadow-md p-2.5 flex flex-col justify-between text-stone-900 border-l-4 border-[#A3883A]">
+                    <p class="font-serif text-[9px] leading-tight uppercase font-semibold">
+                        SCOTT<br>PILGRIM'S<br>PRECIOUS<br>LITTLE LIFE
+                    </p>
+                    <p class="text-[6px] uppercase tracking-widest text-stone-800">BRYAN LEE O'MALLEY</p>
+                </div>
+            </div>
+
+            <div class="p-4 pb-2">
+                <h3 class="font-semibold text-sm text-stone-900 line-clamp-1">Scott Pilgrim's Precious Little Life</h3>
+                <p class="text-xs text-stone-600 mt-0.5">Bryan Lee O'Malley</p>
+                <p class="text-[11px] text-stone-400 mt-0.5">Fiction · 168 pages</p>
+
+                <div class="flex items-center gap-1.5 mt-3 text-xs font-medium text-emerald-700">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                    <span>Available</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-4 pb-4 pt-2 flex items-center justify-between text-xs">
+            <span class="text-stone-400">Da Library · 1.8 mi</span>
+            <a href="/Book/Details/4" class="font-semibold text-[#184532] hover:underline">
+                Reserve →
+            </a>
+        </div>
+    </div>
+
+<!-- Book Card 5: Taken (Gray/Red Status + View Link) -->
+    <div class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:shadow-sm transition">
+        <div>
+            <div class="bg-[#E6ECE8] h-44 flex items-center justify-center p-4">
+                <div class="w-24 h-36 bg-[#436850] rounded-r-md rounded-l-xs shadow-md p-2.5 flex flex-col justify-between text-white border-l-4 border-[#2E4A38]">
+                    <p class="font-serif text-[10px] leading-tight uppercase text-emerald-50">
+                        THE<br>TWISTED<br>ONES
+                    </p>
+                    <p class="text-[6px] uppercase tracking-widest text-emerald-200">SCOTT CAWTHON</p>
+                </div>
+            </div>
+
+            <div class="p-4 pb-2">
+                <h3 class="font-semibold text-sm text-stone-900 line-clamp-1">The Twisted Ones</h3>
+                <p class="text-xs text-stone-600 mt-0.5">Scott Cawthon</p>
+                <p class="text-[11px] text-stone-400 mt-0.5">Horror fiction · 385 pages</p>
+
+<!-- Taken Status -->
+                <div class="flex items-center gap-1.5 mt-3 text-xs font-medium text-stone-500">
+                    <span class="w-1.5 h-1.5 rounded-full bg-stone-400"></span>
+                    <span>Taken</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-4 pb-4 pt-2 flex items-center justify-between text-xs">
+            <span class="text-stone-400">The Library · 2.3 mi</span>
+            <a href="/Book/Details/5" class="font-semibold text-stone-800 hover:underline">
+                View →
+            </a>
+        </div>
+    </div>
+
+<!-- Book Card 6: Available -->
+    <div class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between hover:shadow-sm transition">
+        <div>
+            <!-- Soft Tinted Top Preview Area with Styled Book Cover -->
+            <div class="bg-[#ECECE6] h-44 flex items-center justify-center p-4">
+                <div class="w-24 h-36 bg-[#D9D8C7] rounded-r-md rounded-l-xs shadow-md p-2.5 flex flex-col justify-between text-stone-800 border-l-4 border-[#BEBCA6]">
+                    <p class="font-serif text-[10px] leading-tight uppercase text-stone-700">
+                        OVERLORD
+                    </p>
+                    <p class="text-[6px] uppercase tracking-widest text-stone-500">KUGANE MARUYAMA</p>
+                </div>
+            </div>
+
+<!-- Book Details -->
+            <div class="p-4 pb-2">
+                <h3 class="font-semibold text-sm text-stone-900 line-clamp-1">Overlord</h3>
+                <p class="text-xs text-stone-600 mt-0.5">Kugane Maruyama</p>
+                <p class="text-[11px] text-stone-400 mt-0.5">Dark fantasy · 256 pages</p>
+
+<!-- Availability Status (Green) -->
+                <div class="flex items-center gap-1.5 mt-3 text-xs font-medium text-emerald-700">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                    <span>Available</span>
+                </div>
+            </div>
+        </div>
+
+<!-- Branch Distance + Reserve Action -->
+        <div class="px-4 pb-4 pt-2 flex items-center justify-between text-xs">
+            <span class="text-stone-400">The Japanizz Library · 2.3 mi</span>
+            <a href="/Book/Details/6" class="font-semibold text-[#184532] hover:underline">
+                Reserve →
+            </a>
+        </div>
+    </div>
+
+    </div>
+    </div>
+
+<!-- Right Sidebar: Neighborhood Shelves + Quick Guide Card -->
+    <aside class="w-full xl:w-72 shrink-0 space-y-5">
+
+<!-- Card 1: Your Neighborhood Shelves -->
+        <div class="bg-white border border-stone-200/90 rounded-2xl p-5">
+            <h2 class="font-serif text-lg text-stone-900">Your neighborhood shelves</h2>
+            <p class="text-xs text-stone-400 mt-0.5 mb-5">Closest branches with matching books</p>
+
+<!-- Branch List -->
+            <div class="space-y-4">
+                
+<!-- Branch 01 -->
+                <div class="flex items-start gap-3 pb-4 border-b border-stone-100">
+                    <span class="bg-[#EEF1EC] text-[#184532] text-[11px] font-bold px-2 py-1 rounded-md shrink-0">
+                        01
+                    </span>
+                    <div>
+                        <h3 class="text-xs font-semibold text-stone-900">Filipinas Heritage Library</h3>
+                        <p class="text-[11px] text-stone-400 mt-0.5">0.4 mi · 8 min walk</p>
+                        <p class="text-[11px] font-medium text-[#184532] mt-1">12 books available</p>
+                    </div>
+                </div>
+
+<!-- Branch 02 -->
+                <div class="flex items-start gap-3 pb-4 border-b border-stone-100">
+                    <span class="bg-[#EEF1EC] text-[#184532] text-[11px] font-bold px-2 py-1 rounded-md shrink-0">
+                        02
+                    </span>
+                    <div>
+                        <h3 class="text-xs font-semibold text-stone-900">Ortigas Foundation Library</h3>
+                        <p class="text-[11px] text-stone-400 mt-0.5">1.2 mi · 6 min drive</p>
+                        <p class="text-[11px] font-medium text-[#184532] mt-1">7 books available</p>
+                    </div>
+                </div>
+
+<!-- Branch 03 -->
+                <div class="flex items-start gap-3 pb-4 border-b border-stone-100">
+                    <span class="bg-[#EEF1EC] text-[#184532] text-[11px] font-bold px-2 py-1 rounded-md shrink-0">
+                        03
+                    </span>
+                    <div>
+                        <h3 class="text-xs font-semibold text-stone-900">Reading Club 2000</h3>
+                        <p class="text-[11px] text-stone-400 mt-0.5">1.8 mi · 9 min drive</p>
+                        <p class="text-[11px] font-medium text-[#184532] mt-1">5 books available</p>
+                    </div>
+                </div>
+
+            </div>
+
+<!-- View All Branches Action Link -->
+            <a href="/Branches" class="mt-4 flex items-center justify-between text-xs font-semibold text-[#184532] hover:text-emerald-800">
+                <span>View all 8 branches</span>
+                <span>→</span>
+            </a>
+        </div>
+
+<!-- Card 2: Dark Green Promo / How It Works Card -->
+        <div class="bg-[#184532] text-white rounded-2xl p-6">
+            <h3 class="font-serif text-xl leading-snug">
+                A little less scrolling.<br>
+                A little more reading.
+            </h3>
+
+            <ol class="mt-4 space-y-2 text-xs text-emerald-100/90">
+                <li>1. Find your next read</li>
+                <li>2. Log in to reserve a copy</li>
+                <li>3. Pick it up at your local branch</li>
+            </ol>
+        </div>
+
+<!-- Bottom Caption -->
+        <p class="text-[11px] text-stone-400 text-center">
+            Physical books only. No digital reading.
+        </p>
+
+    </aside>
+
+<!-- book results and cards go inside here -->
+    </div>
+
