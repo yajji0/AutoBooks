@@ -33,7 +33,7 @@ namespace AutoBooks.Models
         public int ReorderThreshold { get; set; }
 
         [BsonElement("lastRestockedAt")]
-        public DateTime? LastRestockedAt { get; set; }
+        public DateTime LastRestockedAt { get; set; }
 
         [BsonElement("lastCountedAt")]
         public DateTime LastCountedAt { get; set; }
