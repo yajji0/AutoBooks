@@ -20,8 +20,8 @@
         <div class="flex items-center gap-8">
             
 <!-- Brand Logo image-->
-            <a href="/" class="flex items-center gap-2.5 font-bold text-lg text-[#184532]">
-                <span class="bg-[#184532] text-white p-2 rounded-xl flex items-center justify-center">
+            <a href="/" class="flex items-center gap-2.5 font-bold text-lg text-[#3F5C48]">
+                <span class="bg-[#3F5C48] text-white p-2 rounded-xl flex items-center justify-center">
                     <svg 
                     fill="none" 
                     viewBox="0 0 24 24" 
@@ -39,9 +39,9 @@
 
 <!-- Main Page Links -->
             <div class="flex items-center gap-6 text-sm font-medium text-stone-600">
-                <a href="/Discover" class="text-emerald-900 border-b-2 border-emerald-900 pb-1">Discover</a>
-                <a href="/MyBooks" class="hover:text-emerald-900">My books</a>
-                <a href="/HowItWorks" class="hover:text-emerald-900">How it works</a>
+                <a href="/Discover" class="text-[#3F5C48] border-b-2 border-[#3F5C48] pb-1">Discover</a>
+                <a href="/MyBooks" class="hover:text-[#2E4436]">My books</a>
+                <a href="/HowItWorks" class="hover:text-[#2E4436]">How it works</a>
             </div>
         </div>
 
@@ -51,7 +51,7 @@
 <!-- Clickable Location Selector Button -->
             <button 
             type="button" 
-            class="flex items-center gap-1.5 text-stone-700 hover:text-emerald-900 hover:bg-stone-100 px-3 py-1.5 rounded-lg transition cursor-pointer" 
+            class="flex items-center gap-1.5 text-stone-700 hover:text-[#2E4436] hover:bg-stone-100 px-3 py-1.5 rounded-lg transition cursor-pointer" 
             title="Change location">
 
 <!-- Pin Icon -->
@@ -84,8 +84,10 @@
 <!-- Notification Bell Button -->
             <button 
             type="button" 
-            class="relative p-2 text-stone-600 hover:text-emerald-900 rounded-full hover:bg-stone-100 cursor-pointer" 
-            title="Notifications">
+            class="relative p-2 text-stone-600 hover:text-[#2E4436] rounded-full hover:bg-stone-100 cursor-pointer" 
+            id="notificationButton"
+            title="Notifications"
+            data-guest="@(User.Identity?.IsAuthenticated == true ? "false" : "true")">
 
 <!-- Bell Icon -->
                 <svg 
@@ -102,7 +104,7 @@
             </button>
 
 <!-- Login / Sign Up Button -->
-            <a href="/Account/Login" class="bg-[#184532] text-white px-4 py-2 rounded-lg font-medium hover:bg-emerald-800">
+            <a href="/Account/Login" class="bg-[#3F5C48] text-white px-4 py-2 rounded-lg font-medium hover:bg-[#334937]">
                 Log in / Sign up
             </a>
         </div>
@@ -112,6 +114,53 @@
     <main role="main" class="flex-1 max-w-[1440px] w-full mx-auto px-8 py-8">
         @RenderBody()
     </main>
+
+<dialog
+    id="guestNoticeDialog"
+    class="m-auto w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-6 text-stone-900 shadow-xl backdrop:bg-stone-900/40">
+    <div class="flex items-start gap-3">
+        <span class="bg-[#3F5C48] text-white p-2 rounded-xl flex items-center justify-center">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
+            </svg>
+        </span>
+        <div>
+            <h2 class="font-semibold text-lg text-[#3F5C48]">Notifications</h2>
+            <p class="mt-2 text-sm text-stone-600">You must sign up or log in first to see your notifications.</p>
+        </div>
+    </div>
+    <div class="mt-5 flex justify-end gap-2">
+        <button
+            type="button"
+            data-close
+            class="px-4 py-2 rounded-lg font-medium text-stone-600 hover:bg-stone-100 cursor-pointer">
+            Not now
+        </button>
+        <a
+            href="/Account/Login"
+            class="bg-[#3F5C48] text-white px-4 py-2 rounded-lg font-medium hover:bg-[#334937]">
+            Log in / Sign up
+        </a>
+    </div>
+</dialog>
+
+<script>
+    const notificationButton = document.getElementById("notificationButton");
+    const guestNoticeDialog = document.getElementById("guestNoticeDialog");
+
+    notificationButton.addEventListener("click", function () {
+        if (notificationButton.dataset.guest !== "true") {
+            return;
+        }
+        guestNoticeDialog.showModal();
+    });
+
+    guestNoticeDialog.addEventListener("click", function (event) {
+        if (event.target === guestNoticeDialog || event.target.hasAttribute("data-close")) {
+            guestNoticeDialog.close();
+        }
+    });
+</script>
 
 </body>
 </html>

@@ -79,6 +79,15 @@ namespace AutoBooks.Controllers
                 filters.Add(Builders<Book>.Filter.Eq(b => b.Language, model.LanguageFilter));
             }
 
+            if (branchFilter is not null)
+            {
+                var branchBookIds = await _db.Inventories
+                    .Distinct(i => i.BookId, Builders<Inventory>.Filter.Eq(i => i.BranchId, branchFilter.Value))
+                    .ToListAsync();
+
+                filters.Add(Builders<Book>.Filter.In(b => b.Id, branchBookIds));
+            }
+
             var filter = filters.Count == 0
                 ? Builders<Book>.Filter.Empty
                 : Builders<Book>.Filter.And(filters);

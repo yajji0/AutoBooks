@@ -1,10 +1,24 @@
 using AutoBooks.Data;
+using AutoBooks.Services;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using MongoDB.Driver;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add MVC controllers and Razor views.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    options.ModelBinderProviders.Insert(0, new ObjectIdModelBinderProvider());
+});
+
+// Sign patrons and librarians in with a cookie backed by the users collection.
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Account/Login";
+        options.AccessDeniedPath = "/Account/Login";
+    });
 
 // Read MongoDB settings from appsettings.Development.json.
 var mongoConnectionString =
@@ -28,8 +42,11 @@ builder.Services.AddSingleton<IMongoDatabase>(serviceProvider =>
 });
 
 builder.Services.AddSingleton<MongoDBContext>();
+builder.Services.AddHttpClient<LocationService>();
+builder.Services.AddScoped<InventoryService>();
 
 var app = builder.Build();
+
 // Configure the HTTP request pipeline.
 
 if (!app.Environment.IsDevelopment())
@@ -39,6 +56,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapStaticAssets();
 app.MapControllerRoute(

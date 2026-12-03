@@ -25,4 +25,26 @@
     <Folder Include="Views\HowItWorks\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <TailwindContent Include="Styles/tailwind.css" />
+    <TailwindContent Include="tailwind.config.js" />
+    <TailwindContent Include="Views/**/*.cshtml" />
+    <TailwindContent Include="wwwroot/js/**/*.js" />
+  </ItemGroup>
+
+  <Target Name="BuildTailwindCss"
+          BeforeTargets="BeforeBuild"
+          Inputs="@(TailwindContent)"
+          Outputs="wwwroot/css/tailwind.css"
+          Condition="Exists('node_modules')">
+    <Exec Command="npm run build:css" EnvironmentVariables="BROWSERSLIST_IGNORE_OLD_DATA=true" />
+    <Touch Files="wwwroot/css/tailwind.css" />
+  </Target>
+
+  <Target Name="WarnTailwindMissing"
+          BeforeTargets="BeforeBuild"
+          Condition="!Exists('node_modules')">
+    <Message Importance="high" Text="Tailwind skipped: run npm install in the AutoBooks folder." />
+  </Target>
+
 </Project>
