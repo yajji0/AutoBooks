@@ -5,6 +5,7 @@
 html {
   position: relative;
   min-height: 100%;
+  font-size: 100%;
 }
 
 /* Keep validation messages readable alongside Tailwind form controls. */

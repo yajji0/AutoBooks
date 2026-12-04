@@ -2,7 +2,7 @@
   "name": "autobooks",
   "version": "1.0.0",
   "private": true,
-  "description": "AutoBooks LMS - ASP.NET Core MVC styled with Tailwind CSS",
+  "description": "AutoBooks LMS",
   "scripts": {
     "build:css": "tailwindcss -i ./Styles/tailwind.css -o ./wwwroot/css/tailwind.css --minify",
     "watch:css": "tailwindcss -i ./Styles/tailwind.css -o ./wwwroot/css/tailwind.css --watch"
