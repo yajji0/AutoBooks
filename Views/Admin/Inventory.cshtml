@@ -1,0 +1,370 @@
+@{
+    Layout = "_LibrarianLayout";
+    ViewData["Title"] = "Add books";
+}
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between text-xs text-stone-500">
+        <p>Workspace / Book inventory / Add books</p>
+        <p>Tuesday, November 24, 2026</p>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight">
+                From delivery to discovery.
+            </h1>
+            <p class="text-sm text-stone-600 mt-1.5">
+                Add physical copies to your shelves. Start with a catalog dataset or enter the details yourself.
+            </p>
+        </div>
+
+        <a href="/Admin/Inventory" class="inline-flex items-center gap-2 bg-white border border-stone-200 text-stone-800 text-xs font-semibold px-4 py-2.5 rounded-xl hover:bg-stone-50 transition shrink-0 w-fit">
+            <span>&larr; Back to inventory</span>
+        </a>
+    </div>
+
+    <div class="bg-[#E8EFE9] border border-[#D4E2D6] rounded-2xl px-6 py-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-center gap-4">
+        <div>
+            <p class="text-[10px] font-bold tracking-wider uppercase text-[#3F5C48]">
+                Delivery DL-2048
+            </p>
+            <p class="text-xs font-semibold text-stone-900 mt-1">
+                48 books received
+            </p>
+        </div>
+
+        <div>
+            <p class="text-xs font-semibold text-stone-900">
+                Central Library
+            </p>
+            <p class="text-[11px] text-stone-600 mt-0.5">
+                Received Nov 24, 2026 · 09:31
+            </p>
+        </div>
+
+        <div>
+            <p class="text-xs font-semibold text-stone-900">
+                Verified by receiving staff
+            </p>
+            <p class="text-[11px] text-stone-600 mt-0.5">
+                Reika Freeccs · Physical count confirmed
+            </p>
+        </div>
+
+        <div class="lg:text-right">
+            <a href="/Admin/DeliveryLogs" class="inline-flex items-center gap-1 text-xs font-semibold text-[#3F5C48] hover:text-[#2E4436] transition">
+                <span>View delivery log</span>
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" />
+                </svg>
+            </a>
+        </div>
+    </div>
+    <form method="post" asp-controller="Admin" asp-action="AddBooks" class="space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <section class="lg:col-span-8 bg-white border border-stone-200/90 rounded-2xl p-6 space-y-5">
+                <div>
+                    <h2 class="font-serif text-2xl font-normal text-stone-900">Book details</h2>
+                    <p class="text-xs text-stone-500 mt-0.5">Use catalog data to fill the fields, or make a manual override.</p>
+                </div>
+
+                <div class="flex items-center gap-6 border-b border-stone-200 text-xs font-medium" id="addBooksTabs">
+                    <button type="button" data-entry-tab="manual" class="entry-tab-btn text-[#3F5C48] border-b-2 border-[#3F5C48] pb-2.5 cursor-pointer">
+                        Manual entry
+                    </button>
+                    <button type="button" data-entry-tab="bulk" class="entry-tab-btn text-stone-500 hover:text-stone-800 pb-2.5 cursor-pointer">
+                        Bulk add from dataset
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label for="book-isbn" class="block text-xs font-medium text-stone-800 mb-1.5">
+                            ISBN <span class="text-[#B84A27]">*</span>
+                        </label>
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                            <input
+                                id="book-isbn"
+                                type="text"
+                                name="Isbn"
+                                value="9780593652886"
+                                placeholder="Enter 10 or 13 digit ISBN"
+                                class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                            <button
+                                type="button"
+                                id="autofillDetailsBtn"
+                                class="bg-[#1B4332] text-white text-xs font-semibold px-6 py-2.5 rounded-xl hover:bg-[#143326] transition shrink-0 cursor-pointer">
+                                Autofill details
+                            </button>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2.5 mt-2.5">
+                            <span id="catalogMatchBadge" class="inline-block bg-[#E7EFEA] text-[#3F5C48] text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+                                Catalog match found
+                            </span>
+                            <span class="text-[11px] text-stone-400">
+                                Fields remain editable for manual corrections.
+                            </span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="book-title" class="block text-xs font-medium text-stone-800 mb-1.5">
+                            Title <span class="text-[#B84A27]">*</span>
+                        </label>
+                        <input
+                            id="book-title"
+                            type="text"
+                            name="Title"
+                            value="Hannibal"
+                            class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                        <div class="sm:col-span-7">
+                            <label for="book-author" class="block text-xs font-medium text-stone-800 mb-1.5">
+                                Author <span class="text-[#B84A27]">*</span>
+                            </label>
+                            <input
+                                id="book-author"
+                                type="text"
+                                name="Author"
+                                value="Thomas Harris"
+                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                        </div>
+
+                        <div class="sm:col-span-5">
+                            <label for="book-published" class="block text-xs font-medium text-stone-800 mb-1.5">
+                                Published <span class="text-[#B84A27]">*</span>
+                            </label>
+                            <input
+                                id="book-published"
+                                type="text"
+                                name="PublishedYear"
+                                value="1999"
+                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label for="book-genre" class="block text-xs font-medium text-stone-800 mb-1.5">
+                                Genre <span class="text-[#B84A27]">*</span>
+                            </label>
+                            <select
+                                id="book-genre"
+                                name="Genre"
+                                class="w-full bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+                                <option value="Thriller" selected>Thriller</option>
+                                <option value="Horror fiction">Horror fiction</option>
+                                <option value="Dark fantasy">Dark fantasy</option>
+                                <option value="Action">Action</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="book-category" class="block text-xs font-medium text-stone-800 mb-1.5">
+                                Category <span class="text-[#B84A27]">*</span>
+                            </label>
+                            <select
+                                id="book-category"
+                                name="Category"
+                                class="w-full bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+                                <option value="Psychological horror" selected>Psychological horror</option>
+                                <option value="General fiction">General fiction</option>
+                                <option value="Young adult">Young adult</option>
+                                <option value="Non-fiction">Non-fiction</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="book-language" class="block text-xs font-medium text-stone-800 mb-1.5">
+                                Language <span class="text-[#B84A27]">*</span>
+                            </label>
+                            <select
+                                id="book-language"
+                                name="Language"
+                                class="w-full bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+                                <option value="English" selected>English</option>
+                                <option value="Filipino">Filipino</option>
+                                <option value="Japanese">Japanese</option>
+                                <option value="Spanish">Spanish</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-stone-200/80 flex items-center justify-between text-[11px]">
+                    <p class="text-[#B84A27] font-medium">* Required fields</p>
+                    <p class="text-stone-400">Catalog source: City catalog · Nov 2026</p>
+                </div>
+            </section>
+            <aside class="lg:col-span-4 space-y-5">
+                <div class="bg-white border border-stone-200/90 rounded-2xl p-6 space-y-4">
+                    <h2 class="font-serif text-2xl font-normal text-stone-900">Put it on the shelf</h2>
+
+                    <div>
+                        <label for="shelf-branch" class="block text-xs font-medium text-stone-800 mb-1.5">
+                            Library branch <span class="text-[#B84A27]">*</span>
+                        </label>
+                        <select
+                            id="shelf-branch"
+                            name="BranchId"
+                            class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+                            <option value="Central Library" selected>Central Library</option>
+                            <option value="North Branch">North Branch</option>
+                            <option value="South Branch">South Branch</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="shelf-pages" class="block text-xs font-medium text-stone-800 mb-1.5">
+                                Pages <span class="text-[#B84A27]">*</span>
+                            </label>
+                            <input
+                                id="shelf-pages"
+                                type="number"
+                                name="PageCount"
+                                value="484"
+                                min="1"
+                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                        </div>
+
+                        <div>
+                            <label for="shelf-copies" class="block text-xs font-medium text-stone-800 mb-1.5">
+                                Copies received <span class="text-[#B84A27]">*</span>
+                            </label>
+                            <input
+                                id="shelf-copies"
+                                type="number"
+                                name="CopiesReceived"
+                                value="20"
+                                min="1"
+                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-[#2D4739] text-white rounded-2xl p-6 space-y-4">
+                    <div class="space-y-1.5">
+                        <h2 class="font-serif text-2xl font-normal text-white">A delivery full of books?</h2>
+                        <p class="text-xs text-emerald-100/80 leading-relaxed">
+                            Skip the typing. Add multiple titles from your library's approved fixed dataset.
+                        </p>
+                    </div>
+
+                    <select
+                        id="datasetSelect"
+                        class="w-full bg-[#3A5647] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs font-medium text-white focus:outline-none cursor-pointer">
+                        <option value="city-nov-2026" selected>City catalog · November 2026</option>
+                        <option value="city-oct-2026">City catalog · October 2026</option>
+                    </select>
+
+                    <button
+                        type="button"
+                        data-open-dialog="previewDatasetDialog"
+                        class="w-full bg-white text-stone-900 text-xs font-semibold px-4 py-2.5 rounded-xl hover:bg-stone-100 transition flex items-center justify-center gap-2 cursor-pointer">
+                        <span>Preview 48 matched books</span>
+                        <span>&rarr;</span>
+                    </button>
+                </div>
+
+                <div class="bg-[#F0EEDF] border border-stone-200/80 rounded-2xl p-5 space-y-1.5">
+                    <p class="text-xs font-semibold text-stone-900">Physical stock, not digital access.</p>
+                    <p class="text-[11px] text-stone-500 leading-relaxed">
+                        <span id="copiesNoticeCount">20</span> copies will become available after saving.<br />
+                        Only add copies confirmed in the delivery log.
+                    </p>
+                </div>
+            </aside>
+        </div>
+        <div class="bg-white border border-stone-200/90 rounded-2xl px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <p class="text-sm font-semibold text-stone-900">
+                    Adding <span id="footerCopiesCount">20</span> physical copies to <span id="footerBranchName">Central Library</span>
+                </p>
+                <p class="text-[11px] text-stone-400 mt-0.5">
+                    Changes are recorded in the inventory audit log.
+                </p>
+            </div>
+
+            <div class="flex items-center gap-3 shrink-0">
+                <a
+                    href="/Admin/Inventory"
+                    class="bg-white border border-stone-200 text-stone-800 text-xs font-semibold px-5 py-2.5 rounded-xl hover:bg-stone-50 transition">
+                    Cancel
+                </a>
+                <button
+                    type="submit"
+                    class="bg-[#2D5A43] text-white text-xs font-semibold px-7 py-2.5 rounded-xl hover:bg-[#234735] transition cursor-pointer">
+                    Save to inventory
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<dialog
+    id="previewDatasetDialog"
+    class="m-auto w-full max-w-md rounded-2xl border border-stone-200 bg-white p-6 text-stone-900 shadow-xl backdrop:bg-stone-900/40">
+    <div class="flex items-start gap-3">
+        <span class="bg-[#3F5C48] text-white p-2 rounded-xl flex items-center justify-center shrink-0">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-5 h-5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+            </svg>
+        </span>
+        <div>
+            <h2 class="font-semibold text-lg text-[#3F5C48]">City catalog · November 2026</h2>
+            <p class="mt-2 text-sm text-stone-600">
+                48 verified titles from Delivery <strong class="text-stone-900">DL-2048</strong> are ready for batch import into <strong class="text-stone-900">Central Library</strong>.
+            </p>
+        </div>
+    </div>
+    <div class="mt-5 flex justify-end gap-2">
+        <button type="button" data-close class="px-4 py-2 rounded-lg font-medium text-stone-600 hover:bg-stone-100 cursor-pointer">
+            Close
+        </button>
+        <button type="button" data-close class="bg-[#3F5C48] text-white px-4 py-2 rounded-lg font-medium hover:bg-[#334937] cursor-pointer">
+            Import all 48 titles
+        </button>
+    </div>
+</dialog>
+
+@section Scripts {
+    <script>
+        const shelfBranch = document.getElementById("shelf-branch");
+        const shelfCopies = document.getElementById("shelf-copies");
+        const copiesNoticeCount = document.getElementById("copiesNoticeCount");
+        const footerCopiesCount = document.getElementById("footerCopiesCount");
+        const footerBranchName = document.getElementById("footerBranchName");
+
+        function syncShelfSummary() {
+            const copies = shelfCopies.value || "0";
+            copiesNoticeCount.textContent = copies;
+            footerCopiesCount.textContent = copies;
+            footerBranchName.textContent = shelfBranch.value;
+        }
+
+        shelfBranch.addEventListener("change", syncShelfSummary);
+        shelfCopies.addEventListener("input", syncShelfSummary);
+
+        document.querySelectorAll("[data-open-dialog]").forEach(function (button) {
+            button.addEventListener("click", function () {
+                const dialog = document.getElementById(button.dataset.openDialog);
+                if (dialog) {
+                    dialog.showModal();
+                }
+            });
+        });
+
+        document.querySelectorAll("dialog").forEach(function (dialog) {
+            dialog.addEventListener("click", function (event) {
+                if (event.target === dialog || event.target.hasAttribute("data-close")) {
+                    dialog.close();
+                }
+            });
+        });
+    </script>
+}

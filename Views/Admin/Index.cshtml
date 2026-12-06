@@ -1,0 +1,381 @@
+@{
+    Layout = "_LibrarianLayout";
+    ViewData["Title"] = "Overview";
+}
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between text-xs text-stone-500">
+        <p>Workspace / Overview</p>
+        <p>Tuesday, November 24, 2026</p>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight">
+                Every book, accounted for.
+            </h1>
+            <p class="text-sm text-stone-600 mt-1.5">
+                A live look at Central Library. Here's what needs your attention today.
+            </p>
+        </div>
+
+        <button
+            type="button"
+            data-open-dialog="addBooksDialog"
+            class="inline-flex items-center gap-2 bg-[#3F5C48] text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:bg-[#334937] transition shrink-0 cursor-pointer w-fit">
+            <span>+ Add books</span>
+        </button>
+    </div>
+
+    <div class="flex items-center justify-between">
+        <span class="inline-block bg-[#E7EFEA] text-[#3F5C48] text-[11px] font-semibold px-3 py-1 rounded-full">
+            Staff access verified
+        </span>
+        <span class="text-[11px] text-stone-400">
+            Updated just now
+        </span>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="bg-white border border-stone-200/90 rounded-2xl p-5 flex flex-col justify-between min-h-[124px]">
+            <p class="text-xs font-medium text-stone-500">Books in inventory</p>
+            <div class="mt-4">
+                <p class="font-serif text-3xl text-stone-900">12,486</p>
+                <p class="text-[11px] font-medium text-[#3F5C48] mt-1">+48 received this week</p>
+            </div>
+        </div>
+
+        <div class="bg-white border border-stone-200/90 rounded-2xl p-5 flex flex-col justify-between min-h-[124px]">
+            <p class="text-xs font-medium text-stone-500">Active loans</p>
+            <div class="mt-4">
+                <p class="font-serif text-3xl text-stone-900">328</p>
+                <p class="text-[11px] text-stone-500 mt-1">Across 486 patrons</p>
+            </div>
+        </div>
+
+        <div class="bg-white border border-stone-200/90 rounded-2xl p-5 flex flex-col justify-between min-h-[124px]">
+            <p class="text-xs font-medium text-stone-500">Reserved for pickup</p>
+            <div class="mt-4">
+                <p class="font-serif text-3xl text-stone-900">42</p>
+                <p class="text-[11px] font-medium text-[#3F5C48] mt-1">12 ready to collect</p>
+            </div>
+        </div>
+
+        <div class="bg-white border border-stone-200/90 rounded-2xl p-5 flex flex-col justify-between min-h-[124px]">
+            <p class="text-xs font-medium text-stone-500">Overdue books</p>
+            <div class="mt-4">
+                <p class="font-serif text-3xl text-stone-900">08</p>
+                <p class="text-[11px] font-medium text-[#B84A27] mt-1">3 require follow-up</p>
+            </div>
+        </div>
+    </div>
+    <section class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
+        <div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <h2 class="font-serif text-2xl font-normal text-stone-900">Inventory at a glance</h2>
+                <p class="text-xs text-stone-500 mt-0.5">Live stock · Central Library</p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div class="bg-white border border-stone-200 rounded-xl px-3 py-1.5 flex items-center gap-2 min-w-[230px] focus-within:border-[#3F5C48]">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-stone-400 shrink-0">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                    </svg>
+                    <input
+                        id="inventorySearchInput"
+                        type="text"
+                        placeholder="Search title or ISBN"
+                        class="w-full text-xs text-stone-800 placeholder-stone-400 focus:outline-none bg-transparent py-0.5" />
+                </div>
+
+                <select
+                    id="inventoryStatusFilter"
+                    class="bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs font-medium text-stone-700 focus:outline-none focus:border-[#3F5C48] cursor-pointer min-w-[140px]">
+                    <option value="all">All statuses</option>
+                    <option value="available">Available</option>
+                    <option value="reserved">Reserved</option>
+                    <option value="taken">Taken</option>
+                </select>
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-[#F4F3EC] border-y border-stone-200/80 text-[10px] font-bold tracking-wider uppercase text-stone-500">
+                        <th class="py-3 px-6">Book / Author</th>
+                        <th class="py-3 px-4">ISBN</th>
+                        <th class="py-3 px-4">Category</th>
+                        <th class="py-3 px-4">Stock</th>
+                        <th class="py-3 px-4">Status</th>
+                        <th class="py-3 px-6">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="inventoryTableBody" class="divide-y divide-stone-200/70 text-xs">
+                    <tr data-status="available" class="inventory-row hover:bg-stone-50/70 transition">
+                        <td class="py-4 px-6">
+                            <p class="font-semibold text-stone-900">The Twisted Ones</p>
+                            <p class="text-[11px] text-stone-500 mt-0.5">Scott Cawthon</p>
+                        </td>
+                        <td class="py-4 px-4 text-stone-500 font-mono text-[11px]">9780525559474</td>
+                        <td class="py-4 px-4 text-stone-700">Horror fiction</td>
+                        <td class="py-4 px-4 font-semibold text-stone-900">6 / 8</td>
+                        <td class="py-4 px-4">
+                            <span class="inline-block bg-[#E7EFEA] text-[#3F5C48] text-[10px] font-semibold px-2.5 py-0.5 rounded-full">
+                                Available
+                            </span>
+                        </td>
+                        <td class="py-4 px-6">
+                            <div class="inline-flex items-center gap-2">
+                                <button type="button" data-open-dialog="editBookDialog" title="Edit book" class="p-1.5 text-stone-500 hover:text-[#3F5C48] hover:bg-stone-100 rounded-lg transition cursor-pointer">
+                                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                                    </svg>
+                                </button>
+                                <button type="button" data-open-dialog="deleteBookDialog" title="Delete book" class="p-1.5 text-stone-500 hover:text-[#B84A27] hover:bg-stone-100 rounded-lg transition cursor-pointer">
+                                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <tr data-status="available" class="inventory-row hover:bg-stone-50/70 transition">
+                        <td class="py-4 px-6">
+                            <p class="font-semibold text-stone-900">The Silver Eyes</p>
+                            <p class="text-[11px] text-stone-500 mt-0.5">Scott Cawthon</p>
+                        </td>
+                        <td class="py-4 px-4 text-stone-500 font-mono text-[11px]">9780735211292</td>
+                        <td class="py-4 px-4 text-stone-700">Horror fiction</td>
+                        <td class="py-4 px-4 font-semibold text-stone-900">3 / 6</td>
+                        <td class="py-4 px-4">
+                            <span class="inline-block bg-[#E7EFEA] text-[#3F5C48] text-[10px] font-semibold px-2.5 py-0.5 rounded-full">
+                                Available
+                            </span>
+                        </td>
+                        <td class="py-4 px-6">
+                            <div class="inline-flex items-center gap-2">
+                                <button type="button" data-open-dialog="editBookDialog" title="Edit book" class="p-1.5 text-stone-500 hover:text-[#3F5C48] hover:bg-stone-100 rounded-lg transition cursor-pointer">
+                                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                                    </svg>
+                                </button>
+                                <button type="button" data-open-dialog="deleteBookDialog" title="Delete book" class="p-1.5 text-stone-500 hover:text-[#B84A27] hover:bg-stone-100 rounded-lg transition cursor-pointer">
+                                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr data-status="reserved" class="inventory-row hover:bg-stone-50/70 transition">
+                        <td class="py-4 px-6">
+                            <p class="font-semibold text-stone-900">Overlord</p>
+                            <p class="text-[11px] text-stone-500 mt-0.5">Kugane Maruyama</p>
+                        </td>
+                        <td class="py-4 px-4 text-stone-500 font-mono text-[11px]">9780593652886</td>
+                        <td class="py-4 px-4 text-stone-700">Dark fantasy</td>
+                        <td class="py-4 px-4 font-semibold text-stone-900">3 / 3</td>
+                        <td class="py-4 px-4">
+                            <span class="inline-block bg-[#F7ECD7] text-[#9A6B1E] text-[10px] font-semibold px-2.5 py-0.5 rounded-full">
+                                Reserved
+                            </span>
+                        </td>
+                        <td class="py-4 px-6">
+                            <div class="inline-flex items-center gap-2">
+                                <button type="button" data-open-dialog="editBookDialog" title="Edit book" class="p-1.5 text-stone-500 hover:text-[#3F5C48] hover:bg-stone-100 rounded-lg transition cursor-pointer">
+                                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                                    </svg>
+                                </button>
+                                <button type="button" data-open-dialog="deleteBookDialog" title="Delete book" class="p-1.5 text-stone-500 hover:text-[#B84A27] hover:bg-stone-100 rounded-lg transition cursor-pointer">
+                                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <tr data-status="taken" class="inventory-row hover:bg-stone-50/70 transition">
+                        <td class="py-4 px-6">
+                            <p class="font-semibold text-stone-900">Cyberpunk: Edgerunners MADNESS</p>
+                            <p class="text-[11px] text-stone-500 mt-0.5">Bartosz Sztybor</p>
+                        </td>
+                        <td class="py-4 px-4 text-stone-500 font-mono text-[11px]">9781250236210</td>
+                        <td class="py-4 px-4 text-stone-700">Action</td>
+                        <td class="py-4 px-4 font-semibold text-stone-900">4 / 4</td>
+                        <td class="py-4 px-4">
+                            <span class="inline-block bg-stone-100 text-stone-600 text-[10px] font-semibold px-2.5 py-0.5 rounded-full">
+                                Taken
+                            </span>
+                        </td>
+                        <td class="py-4 px-6">
+                            <div class="inline-flex items-center gap-2">
+                                <button type="button" data-open-dialog="editBookDialog" title="Edit book" class="p-1.5 text-stone-500 hover:text-[#3F5C48] hover:bg-stone-100 rounded-lg transition cursor-pointer">
+                                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                                    </svg>
+                                </button>
+                                <button type="button" data-open-dialog="deleteBookDialog" title="Delete book" class="p-1.5 text-stone-500 hover:text-[#B84A27] hover:bg-stone-100 rounded-lg transition cursor-pointer">
+                                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="px-6 py-3.5 border-t border-stone-200/80 flex items-center justify-between text-xs">
+            <p class="text-stone-500">Showing 4 of 2,184 titles</p>
+            <a href="/Admin/Inventory" class="inline-flex items-center gap-1.5 font-semibold text-[#3F5C48] hover:text-[#2E4436]">
+                <span>View full inventory</span>
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                </svg>
+            </a>
+        </div>
+    </section>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        <section class="bg-white border border-stone-200/90 rounded-2xl p-6 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between gap-4 mb-5">
+                    <h2 class="font-serif text-2xl font-normal text-stone-900">Overdue &amp; exceptions</h2>
+                    <span class="inline-block bg-[#F9EDE6] text-[#B84A27] text-[11px] font-semibold px-3 py-0.5 rounded-full">
+                        8 open
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-12 text-[10px] font-bold tracking-wider uppercase text-stone-400 pb-2.5 border-b border-stone-200/80">
+                    <div class="col-span-6">Patron / Book</div>
+                    <div class="col-span-3">Due date</div>
+                    <div class="col-span-3">Follow-up</div>
+                </div>
+
+                <div class="divide-y divide-stone-200/70 text-xs">
+                    <div class="grid grid-cols-12 items-center py-3.5 gap-2">
+                        <div class="col-span-6 pr-2">
+                            <p class="font-semibold text-stone-900">William Afton</p>
+                            <p class="text-[11px] text-stone-500 mt-0.5 truncate">Scott Pilgrim's Precious Little Life</p>
+                        </div>
+                        <div class="col-span-3 text-stone-500">Nov 22</div>
+                        <div class="col-span-3 font-medium text-[#B84A27]">2 days overdue</div>
+                    </div>
+
+                    <div class="grid grid-cols-12 items-center py-3.5 gap-2">
+                        <div class="col-span-6 pr-2">
+                            <p class="font-semibold text-stone-900">David Martinez</p>
+                            <p class="text-[11px] text-stone-500 mt-0.5 truncate">Cyberpunk Edgerunners MADNESS</p>
+                        </div>
+                        <div class="col-span-3 text-stone-500">Nov 19</div>
+                        <div class="col-span-3 font-medium text-[#B84A27]">5 days overdue</div>
+                    </div>
+
+                    <div class="grid grid-cols-12 items-center py-3.5 gap-2">
+                        <div class="col-span-6 pr-2">
+                            <p class="font-semibold text-stone-900">Simon Riley</p>
+                            <p class="text-[11px] text-stone-500 mt-0.5 truncate">Easy Dog Tricks 101</p>
+                        </div>
+                        <div class="col-span-3 text-stone-500">Nov 17</div>
+                        <div class="col-span-3 font-medium text-[#B84A27]">7 days overdue</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-4 mt-2">
+                <a href="/Admin/Patrons" class="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-800 hover:text-[#3F5C48] transition">
+                    <span>View borrower roster</span>
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                    </svg>
+                </a>
+            </div>
+        </section>
+        <section class="bg-white border border-stone-200/90 rounded-2xl p-6 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between gap-4 mb-5">
+                    <h2 class="font-serif text-2xl font-normal text-stone-900">Activity &amp; account health</h2>
+                    <span class="inline-block bg-[#E7EFEA] text-[#3F5C48] text-[11px] font-semibold px-3 py-0.5 rounded-full">
+                        Live
+                    </span>
+                </div>
+
+                <div class="space-y-4 text-xs">
+                    <div class="flex items-start gap-4">
+                        <span class="text-stone-400 font-mono text-[11px] pt-0.5 shrink-0">09:42</span>
+                        <div>
+                            <p class="font-semibold text-stone-900">New patron login</p>
+                            <p class="text-[11px] text-stone-500 mt-0.5">William Afton · Session verified</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-4">
+                        <span class="text-stone-400 font-mono text-[11px] pt-0.5 shrink-0">09:31</span>
+                        <div>
+                            <p class="font-semibold text-stone-900">Delivery received · DL-2048</p>
+                            <p class="text-[11px] text-stone-500 mt-0.5">48 books · Receiving staff confirmed</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-4">
+                        <span class="text-stone-400 font-mono text-[11px] pt-0.5 shrink-0">09:15</span>
+                        <div>
+                            <p class="font-semibold text-stone-900">Account maintenance complete</p>
+                            <p class="text-[11px] text-stone-500 mt-0.5">6 inactive accounts deactivated after 1 year</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-5 mt-5 border-t border-stone-200/80 space-y-3">
+                <p class="text-[11px] text-stone-400">
+                    Inactive accounts reactivate automatically at login.
+                </p>
+
+                <div class="flex items-center justify-between text-xs">
+                    <a href="/Admin/AuditLog" class="font-semibold text-stone-800 hover:text-[#3F5C48] transition">
+                        View audit log
+                    </a>
+                    <a href="/Admin/ErrorReports" class="inline-flex items-center gap-1 font-semibold text-[#B84A27] hover:underline">
+                        <span>Report a system error</span>
+                        <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" />
+                        </svg>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const inventorySearchInput = document.getElementById("inventorySearchInput");
+        const inventoryStatusFilter = document.getElementById("inventoryStatusFilter");
+        const inventoryRows = document.querySelectorAll(".inventory-row");
+
+        function filterInventoryTable() {
+            const query = inventorySearchInput.value.toLowerCase().trim();
+            const status = inventoryStatusFilter.value;
+
+            inventoryRows.forEach(function (row) {
+                const text = row.textContent.toLowerCase();
+                const rowStatus = row.dataset.status;
+                const matchesQuery = query === "" || text.includes(query);
+                const matchesStatus = status === "all" || rowStatus === status;
+
+                if (matchesQuery && matchesStatus) {
+                    row.classList.remove("hidden");
+                } else {
+                    row.classList.add("hidden");
+                }
+            });
+        }
+
+        inventorySearchInput.addEventListener("input", filterInventoryTable);
+        inventoryStatusFilter.addEventListener("change", filterInventoryTable);
+    </script>
+}
