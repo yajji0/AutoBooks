@@ -8,6 +8,8 @@ public class AddBooksViewModel
 
     public string Authors { get; set; } = string.Empty;
     public int PublishedYear { get; set; }
+    public string Publisher { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
     public string Genre { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
     public string Language { get; set; } = string.Empty;
