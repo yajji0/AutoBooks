@@ -1,4 +1,4 @@
-﻿using MongoDB.Bson;
+using MongoDB.Bson;
 
 namespace AutoBooks.ViewModels.Discover;
 
@@ -11,34 +11,24 @@ public class BookDetailViewModel
     public string Description { get; set; } = string.Empty;
     public string CoverUrl { get; set; } = string.Empty;
     public string Genre { get; set; } = string.Empty;
-    public List<string> Categories { get; set; } = new();
     public string Publisher { get; set; } = string.Empty;
     public int PublishedYear { get; set; }
-    public string Edition { get; set; } = string.Empty;
     public string Isbn13 { get; set; } = string.Empty;
-    public string Isbn10 { get; set; } = string.Empty;
     public int PageCount { get; set; }
     public string Language { get; set; } = string.Empty;
 
-    public List<BranchAvailability> Branches { get; set; } = new();
-
-    public int QueueLength { get; set; }
-    public bool HasActiveLoan { get; set; }
-    public bool HasReservation { get; set; }
-
-    public int TotalAvailable => Branches.Sum(b => b.AvailableCount);
-    public bool CanReserve => TotalAvailable > 0 && !HasActiveLoan && !HasReservation;
-}
-
-public class BranchAvailability
-{
-    public ObjectId BranchId { get; set; }
-    public string BranchName { get; set; } = string.Empty;
-    public string Address { get; set; } = string.Empty;
-    public string Phone { get; set; } = string.Empty;
-    public string ShelfLocation { get; set; } = string.Empty;
-    public int TotalCopies { get; set; }
     public int AvailableCount { get; set; }
-    public double? DistanceKm { get; set; }
-    public bool IsOpenNow { get; set; }
+    public int TotalCopies { get; set; }
+    public string ShelfLocation { get; set; } = string.Empty;
+
+    public bool IsAvailable => AvailableCount > 0;
+
+    public string AuthorsText => string.Join(", ", Authors);
+
+    public string AvailabilityText =>
+        TotalCopies <= 0
+            ? "Not in stock"
+            : IsAvailable
+                ? $"{AvailableCount} of {TotalCopies} available"
+                : "Out of stock";
 }

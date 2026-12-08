@@ -8,6 +8,14 @@ html {
   font-size: 100%;
 }
 
+/* AB logo mark. Transparent, no tile; colour comes from the surrounding text colour. */
+.ab-logo {
+  display: block;
+  height: 52px;
+  width: auto;
+  flex-shrink: 0;
+}
+
 /* Keep validation messages readable alongside Tailwind form controls. */
 .input-validation-error {
   border-color: #dc2626;

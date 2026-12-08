@@ -6,8 +6,6 @@ public class InventoryListViewModel
 {
     public string Search { get; set; } = string.Empty;
     public string StatusFilter { get; set; } = string.Empty;
-    public ObjectId? BranchId { get; set; }
-    public string BranchName { get; set; } = string.Empty;
 
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
@@ -22,6 +20,7 @@ public class InventoryListViewModel
 
 public class InventoryRowViewModel
 {
+    public ObjectId InventoryId { get; set; }
     public ObjectId BookId { get; set; }
     public string Title { get; set; } = string.Empty;
     public List<string> Authors { get; set; } = new();
@@ -30,8 +29,26 @@ public class InventoryRowViewModel
     public string ShelfLocation { get; set; } = string.Empty;
 
     public int AvailableCount { get; set; }
-    public int ReservedCount { get; set; }
+    public int OnLoanCount { get; set; }
     public int TotalCopies { get; set; }
+    public int MinimumStockLevel { get; set; }
 
-    public string Status => AvailableCount > 0 ? "Available" : ReservedCount > 0 ? "Reserved" : "Taken";
+    public string Status => AvailableCount > 0 ? "Available" : "Out of stock";
+    public bool LowStock => AvailableCount > 0 && AvailableCount <= MinimumStockLevel;
+}
+
+public class InventoryDeleteViewModel
+{
+    public ObjectId InventoryId { get; set; }
+    public ObjectId BookId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public List<string> Authors { get; set; } = new();
+    public string Isbn13 { get; set; } = string.Empty;
+    public string ShelfLocation { get; set; } = string.Empty;
+
+    public int TotalCopies { get; set; }
+    public int OnLoanCount { get; set; }
+    public long ActiveLoans { get; set; }
+
+    public bool CanDelete => ActiveLoans == 0;
 }

@@ -13,37 +13,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Views\Account\" />
-    <Folder Include="Views\Admin\Inventory\" />
-    <Folder Include="Views\Admin\Deliveries\" />
-    <Folder Include="Views\Admin\AuditLogs\" />
-    <Folder Include="Views\Admin\ErrorReports\" />
-    <Folder Include="Views\Admin\Settings\" />
-    <Folder Include="Views\Admin\Patrons\" />
-    <Folder Include="Views\Admin\Overview\" />
-    <Folder Include="Views\MyBooks\" />
-    <Folder Include="Views\HowItWorks\" />
-  </ItemGroup>
-
-  <ItemGroup>
     <TailwindContent Include="Styles/tailwind.css" />
     <TailwindContent Include="tailwind.config.js" />
     <TailwindContent Include="Views/**/*.cshtml" />
     <TailwindContent Include="wwwroot/js/**/*.js" />
   </ItemGroup>
 
-  <Target Name="BuildTailwindCss"
-          BeforeTargets="BeforeBuild"
-          Inputs="@(TailwindContent)"
-          Outputs="wwwroot/css/tailwind.css"
-          Condition="Exists('node_modules')">
+  <Target Name="BuildTailwindCss" BeforeTargets="BeforeBuild" Inputs="@(TailwindContent)" Outputs="wwwroot/css/tailwind.css" Condition="Exists('node_modules')">
     <Exec Command="npm run build:css" EnvironmentVariables="BROWSERSLIST_IGNORE_OLD_DATA=true" />
     <Touch Files="wwwroot/css/tailwind.css" />
   </Target>
 
-  <Target Name="WarnTailwindMissing"
-          BeforeTargets="BeforeBuild"
-          Condition="!Exists('node_modules')">
+  <Target Name="WarnTailwindMissing" BeforeTargets="BeforeBuild" Condition="!Exists('node_modules')">
     <Message Importance="high" Text="Tailwind skipped: run npm install in the AutoBooks folder." />
   </Target>
 

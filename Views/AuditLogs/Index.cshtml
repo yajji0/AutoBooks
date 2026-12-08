@@ -1,0 +1,64 @@
+@using AutoBooks.ViewModels.Admin
+@model AuditLogListViewModel
+
+@{
+    Layout = "_LibrarianLayout";
+    ViewData["Title"] = "Audit log";
+}
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between text-xs text-stone-500">
+        <p>Workspace / Audit log</p>
+        <p>@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+    </div>
+
+    <div>
+        <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight">Audit log.</h1>
+        <p class="text-sm text-stone-600 mt-1.5">The last 200 recorded staff actions.</p>
+    </div>
+
+    <form method="get" asp-controller="AuditLogs" asp-action="Index" class="flex flex-col sm:flex-row gap-3">
+        <input name="action" value="@Model.ActionFilter" placeholder="Filter by action"
+               class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#3F5C48]" />
+        <input name="entityType" value="@Model.EntityTypeFilter" placeholder="Filter by entity"
+               class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#3F5C48]" />
+        <button type="submit" class="bg-[#1B4332] text-white text-xs font-semibold px-6 py-2.5 rounded-xl hover:bg-[#143326] transition cursor-pointer">Filter</button>
+    </form>
+
+    <section class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-[#F4F3EC] border-b border-stone-200/80 text-[10px] font-bold tracking-wider uppercase text-stone-500">
+                        <th class="py-3 px-6">When</th>
+                        <th class="py-3 px-4">Staff</th>
+                        <th class="py-3 px-4">Action</th>
+                        <th class="py-3 px-4">Entity</th>
+                        <th class="py-3 px-6">Details</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-stone-200/70 text-xs">
+                    @if (Model.Logs.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="5" class="py-10 px-6 text-center text-stone-500">No audit entries recorded yet.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var log in Model.Logs)
+                        {
+                            <tr>
+                                <td class="py-3.5 px-6 text-stone-500 whitespace-nowrap">@log.CreatedAt.ToLocalTime().ToString("MMM d, HH:mm")</td>
+                                <td class="py-3.5 px-4 font-medium text-stone-900">@log.ActorName</td>
+                                <td class="py-3.5 px-4 text-stone-700">@log.Action</td>
+                                <td class="py-3.5 px-4 text-stone-500">@log.EntityType</td>
+                                <td class="py-3.5 px-6 text-stone-600">@log.Details</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

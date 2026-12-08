@@ -6,7 +6,6 @@ public class InventoryEditViewModel
 {
     public ObjectId InventoryId { get; set; }
     public ObjectId BookId { get; set; }
-    public ObjectId BranchId { get; set; }
 
     public string Title { get; set; } = string.Empty;
     public string Authors { get; set; } = string.Empty;
@@ -16,6 +15,7 @@ public class InventoryEditViewModel
     public int PageCount { get; set; }
 
     public int TotalCopies { get; set; }
+    public int AvailableCount { get; set; }
+    public int OnLoanCount { get; set; }
     public string ShelfLocation { get; set; } = string.Empty;
-    public int ReorderThreshold { get; set; }
 }

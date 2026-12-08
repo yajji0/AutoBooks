@@ -1,0 +1,104 @@
+@using AutoBooks.ViewModels.Borrowers
+@model BorrowerDetailsViewModel
+
+@{
+    Layout = "_LibrarianLayout";
+    ViewData["Title"] = "Borrower history";
+}
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between text-xs text-stone-500">
+        <p>Workspace / Borrowers / History</p>
+        <p>@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight">@Model.FullName</h1>
+            <p class="text-sm text-stone-600 mt-1.5">
+                @Model.StudentId · @(string.IsNullOrEmpty(Model.Course) ? "No course" : Model.Course)
+                @if (!string.IsNullOrEmpty(Model.Contact))
+                {
+                    <span> · @Model.Contact</span>
+                }
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <a asp-controller="Borrowers" asp-action="Edit" asp-route-id="@Model.Id"
+               class="bg-white border border-stone-200 text-stone-800 text-xs font-semibold px-4 py-2.5 rounded-xl hover:bg-stone-50 transition">Edit</a>
+            <a asp-controller="Borrowers" asp-action="Index"
+               class="bg-[#3F5C48] text-white text-xs font-semibold px-4 py-2.5 rounded-xl hover:bg-[#334937] transition">All borrowers</a>
+        </div>
+    </div>
+
+    @if (Model.OverdueLoans > 0)
+    {
+        <div class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-6 py-3">
+            This borrower has @Model.OverdueLoans overdue book@(Model.OverdueLoans == 1 ? string.Empty : "s") and cannot borrow until returned.
+        </div>
+    }
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white border border-stone-200/90 rounded-2xl p-5">
+            <p class="text-xs font-medium text-stone-500">Active loans</p>
+            <p class="font-serif text-3xl text-stone-900 mt-2">@Model.ActiveLoans</p>
+        </div>
+        <div class="bg-white border border-stone-200/90 rounded-2xl p-5">
+            <p class="text-xs font-medium text-stone-500">Overdue</p>
+            <p class="font-serif text-3xl text-stone-900 mt-2">@Model.OverdueLoans</p>
+        </div>
+        <div class="bg-white border border-stone-200/90 rounded-2xl p-5">
+            <p class="text-xs font-medium text-stone-500">Status</p>
+            <p class="font-serif text-3xl text-stone-900 mt-2 capitalize">@Model.Status</p>
+        </div>
+    </div>
+
+    <section class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
+        <div class="p-6">
+            <h2 class="font-serif text-2xl font-normal text-stone-900">Loan history</h2>
+            <p class="text-xs text-stone-500 mt-0.5">Every book this borrower has taken out.</p>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-[#F4F3EC] border-y border-stone-200/80 text-[10px] font-bold tracking-wider uppercase text-stone-500">
+                        <th class="py-3 px-6">Book</th>
+                        <th class="py-3 px-4">Checked out</th>
+                        <th class="py-3 px-4">Due</th>
+                        <th class="py-3 px-4">Returned</th>
+                        <th class="py-3 px-4">Status</th>
+                        <th class="py-3 px-6">Fine</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-stone-200/70 text-xs">
+                    @if (Model.Loans.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="6" class="py-10 px-6 text-center text-stone-500">No loans yet.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var loan in Model.Loans)
+                        {
+                            <tr>
+                                <td class="py-3.5 px-6 font-semibold text-stone-900">@loan.BookTitle</td>
+                                <td class="py-3.5 px-4 text-stone-600">@loan.CheckedOutAt.ToLocalTime().ToString("MMM d, yyyy")</td>
+                                <td class="py-3.5 px-4 text-stone-600">@loan.DueAt.ToLocalTime().ToString("MMM d, yyyy")</td>
+                                <td class="py-3.5 px-4 text-stone-600">@(loan.ReturnedAt?.ToLocalTime().ToString("MMM d, yyyy") ?? "—")</td>
+                                <td class="py-3.5 px-4">
+                                    <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(loan.ReturnedAt != null ? "bg-stone-100 text-stone-600" : loan.DaysOverdue > 0 ? "bg-[#F9EDE6] text-[#B84A27]" : "bg-[#E7EFEA] text-[#3F5C48]")">
+                                        @(loan.ReturnedAt != null ? "returned" : loan.DaysOverdue > 0 ? "overdue" : "active")
+                                    </span>
+                                </td>
+                                <td class="py-3.5 px-6 text-stone-700">@(loan.FineAmount is > 0 ? loan.FineAmount.Value.ToString("0.00") : "—")</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

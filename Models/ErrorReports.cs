@@ -1,4 +1,4 @@
-﻿using MongoDB.Bson;
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace AutoBooks.Models
@@ -8,8 +8,8 @@ namespace AutoBooks.Models
         [BsonId]
         public ObjectId Id { get; set; }
 
-        [BsonElement("reporterUserId")]
-        public ObjectId? ReporterUserId { get; set; }
+        [BsonElement("reporterName")]
+        public string ReporterName { get; set; } = string.Empty;
 
         [BsonElement("title")]
         public string Title { get; set; } = string.Empty;
@@ -22,9 +22,6 @@ namespace AutoBooks.Models
 
         [BsonElement("status")]
         public string Status { get; set; } = "open";
-
-        [BsonElement("assignedToUserId")]
-        public ObjectId? AssignedToUserId { get; set; }
 
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }

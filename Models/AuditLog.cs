@@ -1,4 +1,4 @@
-﻿using MongoDB.Bson;
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace AutoBooks.Models
@@ -8,8 +8,8 @@ namespace AutoBooks.Models
         [BsonId]
         public ObjectId Id { get; set; }
 
-        [BsonElement("actorUserId")]
-        public ObjectId? ActorUserId { get; set; }
+        [BsonElement("actorName")]
+        public string ActorName { get; set; } = string.Empty;
 
         [BsonElement("action")]
         public string Action { get; set; } = string.Empty;

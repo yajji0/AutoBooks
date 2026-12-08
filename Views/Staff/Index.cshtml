@@ -1,0 +1,134 @@
+@using AutoBooks.Services
+@using AutoBooks.ViewModels.Admin
+@model StaffAccountsViewModel
+
+@{
+    Layout = "_LibrarianLayout";
+    ViewData["Title"] = "Staff accounts";
+}
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between text-xs text-stone-500">
+        <p>Workspace / Staff accounts</p>
+        <p>@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight">Staff accounts.</h1>
+            <p class="text-sm text-stone-600 mt-1.5">Who can sign in, and with which role.</p>
+        </div>
+
+        <a asp-controller="Staff" asp-action="Create"
+           class="inline-flex items-center gap-2 bg-[#3F5C48] text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:bg-[#334937] transition shrink-0 w-fit">
+            <span>+ Add staff</span>
+        </a>
+    </div>
+
+    @if (TempData["StaffMessage"] is string message)
+    {
+        <div class="bg-[#E7EFEA] border border-[#D4E2D6] text-[#3F5C48] text-sm rounded-2xl px-6 py-3">
+            @message
+        </div>
+    }
+
+    @if (TempData["StaffError"] is string error)
+    {
+        <div class="bg-[#F9EDE6] border border-[#EED9CC] text-[#B84A27] text-sm rounded-2xl px-6 py-3">
+            @error
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(Model.TempPassword))
+    {
+        <div class="bg-white border border-stone-200/90 rounded-2xl px-6 py-4 space-y-1">
+            <p class="text-sm font-semibold text-stone-900">Temporary password for @Model.TempPasswordEmail</p>
+            <p class="font-mono text-base text-[#3F5C48]">@Model.TempPassword</p>
+            <p class="text-xs text-stone-500">Shown once. Give it to the staff member and ask them to change it after signing in.</p>
+        </div>
+    }
+
+    <section class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-[#F4F3EC] border-b border-stone-200/80 text-[10px] font-bold tracking-wider uppercase text-stone-500">
+                        <th class="py-3 px-6">Staff</th>
+                        <th class="py-3 px-4">Role</th>
+                        <th class="py-3 px-4">Status</th>
+                        <th class="py-3 px-6">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-stone-200/70 text-xs">
+                    @foreach (var row in Model.Rows)
+                    {
+                        var isSelf = Model.CurrentUserId.HasValue && Model.CurrentUserId.Value == row.Id;
+
+                        <tr class="hover:bg-stone-50/70 transition">
+                            <td class="py-4 px-6">
+                                <p class="font-semibold text-stone-900">
+                                    @row.FullName
+                                    @if (isSelf)
+                                    {
+                                        <span class="ml-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">you</span>
+                                    }
+                                </p>
+                                <p class="text-[11px] text-stone-500 mt-0.5">@row.Email</p>
+                            </td>
+                            <td class="py-4 px-4">
+                                @if (isSelf)
+                                {
+                                    <span class="font-medium text-stone-700">@row.Role</span>
+                                }
+                                else
+                                {
+                                    <form method="post" asp-controller="Staff" asp-action="SetRole" class="flex items-center gap-2">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <select name="role"
+                                                class="bg-white border border-stone-200 rounded-lg px-2.5 py-1.5 text-xs text-stone-700 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+                                            <option value="@StaffRoles.Librarian" selected="@(row.Role == StaffRoles.Librarian)">librarian</option>
+                                            <option value="@StaffRoles.Admin" selected="@(row.Role == StaffRoles.Admin)">admin</option>
+                                        </select>
+                                        <button type="submit" class="text-[11px] font-semibold text-[#3F5C48] hover:underline cursor-pointer">Save</button>
+                                    </form>
+                                }
+                            </td>
+                            <td class="py-4 px-4">
+                                <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(row.IsActive ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-[#F9EDE6] text-[#B84A27]")">
+                                    @(row.IsActive ? "active" : "blocked")
+                                </span>
+                                @if (row.LastLoginAt != default)
+                                {
+                                    <span class="block text-[10px] text-stone-400 mt-1">last in @row.LastLoginAt.ToLocalTime().ToString("MMM d, HH:mm")</span>
+                                }
+                            </td>
+                            <td class="py-4 px-6">
+                                @if (isSelf)
+                                {
+                                    <span class="text-[11px] text-stone-400">—</span>
+                                }
+                                else
+                                {
+                                    <form method="post" asp-controller="Staff" asp-action="SetStatus">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <input type="hidden" name="status" value="@(row.IsActive ? "blocked" : "active")" />
+                                        <button type="submit"
+                                                class="text-[11px] font-semibold @(row.IsActive ? "text-[#B84A27]" : "text-[#3F5C48]") hover:underline cursor-pointer">
+                                            @(row.IsActive ? "Block" : "Activate")
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <p class="text-xs text-stone-500">
+        Librarians run the desk: circulation, borrowers, book inventory and error reports. Admins also manage library settings, the audit log and staff accounts.
+    </p>
+</div>

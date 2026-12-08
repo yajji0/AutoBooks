@@ -1,0 +1,216 @@
+@using AutoBooks.ViewModels.Admin
+@model AddBooksViewModel
+
+@{
+    Layout = "_LibrarianLayout";
+    ViewData["Title"] = "Add books";
+}
+
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between text-xs text-stone-500">
+        <p>Workspace / Book inventory / Add books</p>
+        <p>@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight">From delivery to discovery.</h1>
+            <p class="text-sm text-stone-600 mt-1.5">
+                Record the catalog details, then set the shelf and how many copies came in.
+            </p>
+        </div>
+
+        <a asp-controller="Inventory" asp-action="Index"
+           class="inline-flex items-center gap-2 bg-white border border-stone-200 text-stone-800 text-xs font-semibold px-4 py-2.5 rounded-xl hover:bg-stone-50 transition shrink-0 w-fit">
+            <span>&larr; Back to inventory</span>
+        </a>
+    </div>
+
+    <form method="post" asp-controller="Inventory" asp-action="Add" class="space-y-6">
+        <div asp-validation-summary="ModelOnly" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-6 py-3 empty:hidden"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <section class="lg:col-span-8 bg-white border border-stone-200/90 rounded-2xl p-6 space-y-5">
+                <div>
+                    <h2 class="font-serif text-2xl font-normal text-stone-900">Book details</h2>
+                    <p class="text-xs text-stone-500 mt-0.5">An existing ISBN adds copies to the title already on file.</p>
+                </div>
+
+                <div>
+                    <label asp-for="Isbn" class="block text-xs font-medium text-stone-800 mb-1.5">ISBN</label>
+                    <div class="flex gap-2">
+                        <input asp-for="Isbn" placeholder="Enter 10 or 13 digit ISBN"
+                               class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                        <button type="button" id="lookup-isbn"
+                                class="bg-white border border-stone-200 text-stone-800 text-xs font-semibold px-4 py-2 rounded-xl hover:bg-stone-50 transition shrink-0">Look up</button>
+                    </div>
+                    <span asp-validation-for="Isbn" class="block text-[11px] text-[#B84A27] mt-1"></span>
+                    <p class="text-[11px] text-stone-400 mt-1">Tip: a USB barcode scanner types the ISBN and presses Enter.</p>
+                </div>
+
+                <div>
+                    <label asp-for="Title" class="block text-xs font-medium text-stone-800 mb-1.5">
+                        Title <span class="text-[#B84A27]">*</span>
+                    </label>
+                    <input asp-for="Title"
+                           class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                    <span asp-validation-for="Title" class="block text-[11px] text-[#B84A27] mt-1"></span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                    <div class="sm:col-span-7">
+                        <label asp-for="Authors" class="block text-xs font-medium text-stone-800 mb-1.5">Author(s)</label>
+                        <input asp-for="Authors" placeholder="Separate multiple authors with commas"
+                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                    </div>
+
+                    <div class="sm:col-span-5">
+                        <label asp-for="PublishedYear" class="block text-xs font-medium text-stone-800 mb-1.5">Published</label>
+                        <input asp-for="PublishedYear" type="number" min="0" max="2100"
+                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label asp-for="Genre" class="block text-xs font-medium text-stone-800 mb-1.5">Genre</label>
+                        <input asp-for="Genre"
+                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                    </div>
+
+                    <div>
+                        <label asp-for="Category" class="block text-xs font-medium text-stone-800 mb-1.5">Category</label>
+                        <input asp-for="Category"
+                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                    </div>
+
+                    <div>
+                        <label asp-for="Language" class="block text-xs font-medium text-stone-800 mb-1.5">Language</label>
+                        <input asp-for="Language"
+                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-stone-200/80 text-[11px]">
+                    <p class="text-[#B84A27] font-medium">* Required fields</p>
+                </div>
+            </section>
+
+            <aside class="lg:col-span-4 space-y-5">
+                <div class="bg-white border border-stone-200/90 rounded-2xl p-6 space-y-4">
+                    <h2 class="font-serif text-2xl font-normal text-stone-900">Put it on the shelf</h2>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label asp-for="PageCount" class="block text-xs font-medium text-stone-800 mb-1.5">Pages</label>
+                            <input asp-for="PageCount" type="number" min="0"
+                                   class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                        </div>
+
+                        <div>
+                            <label asp-for="CopiesReceived" class="block text-xs font-medium text-stone-800 mb-1.5">
+                                Copies <span class="text-[#B84A27]">*</span>
+                            </label>
+                            <input asp-for="CopiesReceived" type="number" min="1"
+                                   class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                            <span asp-validation-for="CopiesReceived" class="block text-[11px] text-[#B84A27] mt-1"></span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label asp-for="ShelfLocation" class="block text-xs font-medium text-stone-800 mb-1.5">Shelf location</label>
+                        <input asp-for="ShelfLocation" placeholder="e.g. FIC-02-C"
+                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                    </div>
+
+                    <div>
+                        <label asp-for="CoverImageUrl" class="block text-xs font-medium text-stone-800 mb-1.5">Cover image URL</label>
+                        <input asp-for="CoverImageUrl" type="text" placeholder="Auto-filled from ISBN lookup"
+                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                        <small class="text-[10px] text-stone-400">Auto-filled from Open Library cover lookup</small>
+                    </div>
+                </div>
+
+                <div class="bg-[#2D4739] text-white rounded-2xl p-6 space-y-3">
+                    <p class="text-[10px] font-bold tracking-wider uppercase text-emerald-200/80">Before you save</p>
+                    <ul class="text-xs text-emerald-100/90 space-y-1.5 leading-relaxed">
+                        <li>Copies land on the shelf you choose and can be borrowed right away.</li>
+                        <li>Adding to a title that already exists only increases its stock.</li>
+                    </ul>
+                </div>
+
+                <button type="submit"
+                        class="w-full bg-[#3F5C48] text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">
+                    Add copies to inventory
+                </button>
+            </aside>
+
+        </div>
+
+    </form>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const isbnInput = document.getElementById('Isbn');
+            const lookupBtn = document.getElementById('lookup-isbn');
+            if (!(isbnInput instanceof HTMLInputElement) || !(lookupBtn instanceof HTMLButtonElement)) return;
+
+            async function lookup() {
+                if (!(isbnInput instanceof HTMLInputElement) || !(lookupBtn instanceof HTMLButtonElement)) return;
+
+                const isbn = isbnInput.value.trim();
+                if (!isbn) { alert('Enter an ISBN first.'); return; }
+
+                lookupBtn.disabled = true;
+                lookupBtn.textContent = 'Looking up…';
+
+                try {
+                    const res = await fetch('/Inventory/LookupIsbn?isbn=' + encodeURIComponent(isbn), {
+                        headers: { 'Accept': 'application/json' }
+                    });
+
+                    if (!res.ok) {
+                        const err = await res.json().catch(function () { return {}; });
+                        alert(err.message || 'No match found for that ISBN.');
+                        return;
+                    }
+
+                    const data = await res.json();
+                    if (!data.title) { alert('No match found for that ISBN.'); return; }
+
+                    const titleInput = document.getElementById('Title');
+                    const authorsInput = document.getElementById('Authors');
+                    const publishedYearInput = document.getElementById('PublishedYear');
+                    const pageCountInput = document.getElementById('PageCount');
+                    const genreInput = document.getElementById('Genre');
+                    const categoryInput = document.getElementById('Category');
+                    const coverImageUrlInput = document.getElementById('CoverImageUrl');
+
+                    if (titleInput instanceof HTMLInputElement) titleInput.value = data.title;
+                    if (authorsInput instanceof HTMLInputElement) authorsInput.value = data.authors;
+                    if (publishedYearInput instanceof HTMLInputElement) publishedYearInput.value = data.publishedYear;
+                    if (pageCountInput instanceof HTMLInputElement) pageCountInput.value = data.pageCount;
+                    if (genreInput instanceof HTMLInputElement) genreInput.value = data.genre;
+                    if (categoryInput instanceof HTMLInputElement) categoryInput.value = data.category;
+                    if (isbnInput instanceof HTMLInputElement) isbnInput.value = data.isbn;
+                    if (coverImageUrlInput instanceof HTMLInputElement) coverImageUrlInput.value = data.coverImageUrl;
+                } catch (e) {
+                    alert('Lookup failed. Check your connection.');
+                } finally {
+                    lookupBtn.disabled = false;
+                    lookupBtn.textContent = 'Look up';
+                }
+            }
+
+            lookupBtn.addEventListener('click', lookup);
+
+            isbnInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    lookup();
+                }
+            });
+        });
+    </script>
+</div>

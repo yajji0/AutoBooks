@@ -1,0 +1,56 @@
+@using AutoBooks.Services
+@using AutoBooks.ViewModels.Admin
+@model StaffCreateViewModel
+
+@{
+    Layout = "_LibrarianLayout";
+    ViewData["Title"] = "Add staff";
+}
+
+<div class="space-y-6 max-w-xl">
+    <div class="text-xs text-stone-500">
+        <a asp-controller="Staff" asp-action="Index" class="hover:underline">Staff accounts</a> / Add staff
+    </div>
+
+    <div>
+        <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight">Add staff.</h1>
+        <p class="text-sm text-stone-600 mt-1.5">A temporary password is created for you to hand over.</p>
+    </div>
+
+    <form method="post" asp-controller="Staff" asp-action="Create" class="bg-white border border-stone-200/90 rounded-2xl p-6 space-y-4">
+        @Html.AntiForgeryToken()
+
+        <div asp-validation-summary="ModelOnly" class="text-xs text-[#B84A27]"></div>
+
+        <div>
+            <label asp-for="FullName" class="block text-sm font-medium text-stone-800 mb-1.5">Full name</label>
+            <input asp-for="FullName" type="text"
+                   class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+            <span asp-validation-for="FullName" class="text-xs text-[#B84A27]"></span>
+        </div>
+
+        <div>
+            <label asp-for="Email" class="block text-sm font-medium text-stone-800 mb-1.5">Email</label>
+            <input asp-for="Email" type="email"
+                   class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+            <span asp-validation-for="Email" class="text-xs text-[#B84A27]"></span>
+        </div>
+
+        <div>
+            <label asp-for="Role" class="block text-sm font-medium text-stone-800 mb-1.5">Role</label>
+            <select asp-for="Role"
+                    class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm text-stone-700 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+                <option value="@StaffRoles.Librarian">librarian</option>
+                <option value="@StaffRoles.Admin">admin</option>
+            </select>
+        </div>
+
+        <div class="flex items-center gap-3 pt-1">
+            <button type="submit"
+                    class="bg-[#3F5C48] text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:bg-[#334937] transition cursor-pointer">
+                Create account
+            </button>
+            <a asp-controller="Staff" asp-action="Index" class="text-sm text-stone-600 hover:underline">Cancel</a>
+        </div>
+    </form>
+</div>

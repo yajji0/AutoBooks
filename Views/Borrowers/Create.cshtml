@@ -1,0 +1,59 @@
+@using AutoBooks.ViewModels.Borrowers
+@model BorrowerFormViewModel
+
+@{
+    Layout = "_LibrarianLayout";
+    ViewData["Title"] = "New borrower";
+}
+
+<div class="space-y-6 max-w-2xl">
+    <div class="flex items-center justify-between text-xs text-stone-500">
+        <p>Workspace / Borrowers / New borrower</p>
+        <p>@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+    </div>
+
+    <div>
+        <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight">New borrower.</h1>
+        <p class="text-sm text-stone-600 mt-1.5">Register a student so they can borrow at the counter.</p>
+    </div>
+
+    <form method="post" asp-controller="Borrowers" asp-action="Create" class="bg-white border border-stone-200/90 rounded-2xl p-6 space-y-4">
+        <div asp-validation-summary="ModelOnly" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-xl px-4 py-2 empty:hidden"></div>
+
+        <div>
+            <label asp-for="FullName" class="block text-xs font-medium text-stone-800 mb-1.5">Full name</label>
+            <input asp-for="FullName" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+            <span asp-validation-for="FullName" class="block text-[11px] text-[#B84A27] mt-1"></span>
+        </div>
+
+        <div>
+            <label asp-for="StudentId" class="block text-xs font-medium text-stone-800 mb-1.5">Student ID</label>
+            <input asp-for="StudentId" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+            <span asp-validation-for="StudentId" class="block text-[11px] text-[#B84A27] mt-1"></span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label asp-for="Course" class="block text-xs font-medium text-stone-800 mb-1.5">Course</label>
+                <input asp-for="Course" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+            </div>
+            <div>
+                <label asp-for="Contact" class="block text-xs font-medium text-stone-800 mb-1.5">Contact</label>
+                <input asp-for="Contact" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+            </div>
+        </div>
+
+        <div>
+            <label asp-for="Status" class="block text-xs font-medium text-stone-800 mb-1.5">Status</label>
+            <select asp-for="Status" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]">
+                <option value="active">Active</option>
+                <option value="blocked">Blocked</option>
+            </select>
+        </div>
+
+        <div class="flex items-center gap-3 pt-2">
+            <button type="submit" class="bg-[#3F5C48] text-white text-sm font-semibold px-6 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">Add borrower</button>
+            <a asp-controller="Borrowers" asp-action="Index" class="text-xs font-semibold text-stone-600 hover:underline">Cancel</a>
+        </div>
+    </form>
+</div>

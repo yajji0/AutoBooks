@@ -1,5 +1,6 @@
 using AutoBooks.Data;
 using AutoBooks.Models;
+using AutoBooks.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
@@ -8,7 +9,8 @@ using System.Security.Claims;
 
 namespace AutoBooks.Controllers.Admin
 {
-    [Authorize(Roles = "librarian,admin")]
+    // Both roles can use this base. Put [Authorize(Roles = StaffRoles.Admin)] on admin-only actions.
+    [Authorize(Roles = StaffRoles.Staff)]
     public abstract class AdminControllerBase : Controller
     {
         protected readonly MongoDBContext Db;
@@ -18,34 +20,25 @@ namespace AutoBooks.Controllers.Admin
             Db = db;
         }
 
-        protected async Task<ApplicationUser?> CurrentUserAsync()
+        protected async Task<StaffUser?> CurrentStaffAsync()
         {
             var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-            if (!ObjectId.TryParse(id, out var userId))
+            if (!ObjectId.TryParse(id, out var staffId))
             {
                 return null;
             }
 
-            return await Db.Users.Find(u => u.Id == userId).FirstOrDefaultAsync();
+            return await Db.Users.Find(u => u.Id == staffId).FirstOrDefaultAsync();
         }
 
-        protected async Task<Branch?> CurrentBranchAsync()
+        protected string StaffName => User.Identity?.Name ?? "staff";
+
+        protected string? ClientIp => HttpContext.Connection.RemoteIpAddress?.ToString();
+
+        protected Task WriteAuditAsync(string action, string entityType, ObjectId? entityId, string? details)
         {
-            var user = await CurrentUserAsync();
-
-            if (user is null)
-            {
-                return null;
-            }
-
-            return await Db.Branches.Find(b => b.Id == user.HomeBranchId).FirstOrDefaultAsync();
-        }
-
-        protected static string FormatAddress(BranchAddress address)
-        {
-            return string.Join(", ", new[] { address.Street, address.District, address.City }
-                .Where(part => !string.IsNullOrWhiteSpace(part)));
+            return Audit.WriteAsync(Db, StaffName, action, entityType, entityId, details, ClientIp);
         }
     }
 }

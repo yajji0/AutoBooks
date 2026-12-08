@@ -1,4 +1,4 @@
-﻿using MongoDB.Bson;
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace AutoBooks.Models
@@ -8,23 +8,14 @@ namespace AutoBooks.Models
         [BsonId]
         public ObjectId Id { get; set; }
 
-        [BsonElement("userId")]
-        public ObjectId UserId { get; set; }
+        [BsonElement("borrowerId")]
+        public ObjectId BorrowerId { get; set; }
 
         [BsonElement("inventoryId")]
         public ObjectId InventoryId { get; set; }
 
         [BsonElement("bookId")]
         public ObjectId BookId { get; set; }
-
-        [BsonElement("branchId")]
-        public ObjectId BranchId { get; set; }
-
-        [BsonElement("reservationId")]
-        public ObjectId? ReservationId { get; set; }
-
-        [BsonElement("checkedOutByUserId")]
-        public ObjectId CheckedOutByUserId { get; set; }
 
         [BsonElement("checkedOutAt")]
         public DateTime CheckedOutAt { get; set; }
@@ -35,9 +26,6 @@ namespace AutoBooks.Models
         [BsonElement("returnedAt")]
         public DateTime? ReturnedAt { get; set; }
 
-        [BsonElement("returnedByUserId")]
-        public ObjectId? ReturnedByUserId { get; set; }
-
         [BsonElement("status")]
         public string Status { get; set; } = "active";
 
@@ -46,5 +34,11 @@ namespace AutoBooks.Models
 
         [BsonElement("fineAmount")]
         public decimal? FineAmount { get; set; }
+
+        [BsonElement("checkedOutByStaff")]
+        public string CheckedOutByStaff { get; set; } = string.Empty;
+
+        [BsonElement("returnedByStaff")]
+        public string ReturnedByStaff { get; set; } = string.Empty;
     }
 }
