@@ -91,6 +91,7 @@ builder.Services.AddSingleton<IMongoDatabase>(serviceProvider =>
 
 builder.Services.AddSingleton<MongoDBContext>();
 builder.Services.AddScoped<InventoryService>();
+builder.Services.AddScoped<BookLookupService>();
 builder.Services.AddHostedService<OverdueMarkerService>();
 
 var app = builder.Build();
@@ -99,6 +100,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<MongoDBContext>();
     await SeedData.EnsureSeededAsync(db);
+    await SeedData.EnsureAuditSeededAsync(db);
 }
 
 if (!app.Environment.IsDevelopment())
