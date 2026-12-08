@@ -19,7 +19,7 @@ namespace AutoBooks.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? q, string? author, string? genre, string? language, string? sort)
+        public async Task<IActionResult> Index(string? q, string? author, string? genre, string? language, string? sort, int page = 1)
         {
             var model = new BookSearchViewModel
             {
@@ -88,11 +88,26 @@ namespace AutoBooks.Controllers
             };
 
             var bookIds = books.Select(b => b.Id).ToList();
+
+            // Page the grid: 12 books at a time.
+            model.TotalCount = books.Count;
+            model.Page = page < 1 ? 1 : page;
+
+            if (model.TotalPages > 0 && model.Page > model.TotalPages)
+            {
+                model.Page = model.TotalPages;
+            }
+
+            var pageBooks = books
+                .Skip((model.Page - 1) * model.PageSize)
+                .Take(model.PageSize)
+                .ToList();
+
             var inventories = await _db.Inventories
-                .Find(Builders<Inventory>.Filter.In(i => i.BookId, bookIds))
+                .Find(Builders<Inventory>.Filter.In(i => i.BookId, pageBooks.Select(b => b.Id)))
                 .ToListAsync();
 
-            model.Results = books.Select(book =>
+            model.Results = pageBooks.Select(book =>
             {
                 var copies = inventories.Where(i => i.BookId == book.Id).ToList();
 
