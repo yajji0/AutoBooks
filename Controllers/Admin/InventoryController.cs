@@ -15,10 +15,12 @@ namespace AutoBooks.Controllers.Admin
     public class InventoryController : AdminControllerBase
     {
         private readonly InventoryService _inventory;
+        private readonly BookLookupService _lookup;
 
-        public InventoryController(MongoDBContext db, InventoryService inventory) : base(db)
+        public InventoryController(MongoDBContext db, InventoryService inventory, BookLookupService lookup) : base(db)
         {
             _inventory = inventory;
+            _lookup = lookup;
         }
 
         [HttpGet]
@@ -108,11 +110,22 @@ namespace AutoBooks.Controllers.Admin
             }
 
             var now = DateTime.UtcNow;
-            var isbn = model.Isbn.Trim();
+            var entered = model.Isbn.Trim();
+            var isbn = BookLookupService.NormalizeIsbn(entered);
 
+            if (isbn.Length == 0)
+            {
+                isbn = entered;
+            }
+
+            // A book with the same ISBN is never created twice: the copies go onto it.
             var book = string.IsNullOrEmpty(isbn)
                 ? null
-                : await Db.Books.Find(b => b.Isbn13 == isbn).FirstOrDefaultAsync();
+                : await Db.Books
+                    .Find(b => b.Isbn13 == isbn || b.Isbn10 == isbn || b.Isbn13 == entered)
+                    .FirstOrDefaultAsync();
+
+            var existing = book is not null;
 
             if (book is null)
             {
@@ -120,14 +133,19 @@ namespace AutoBooks.Controllers.Admin
                 {
                     Title = model.Title.Trim(),
                     Isbn13 = isbn,
+                    Isbn10 = BookLookupService.ToIsbn10(isbn),
                     Authors = model.Authors.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
                     Categories = model.Category.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
                     Genre = model.Genre.Trim(),
                     Language = model.Language.Trim(),
+                    Publisher = model.Publisher.Trim(),
+                    Description = model.Description.Trim(),
                     PublishedYear = model.PublishedYear,
                     PageCount = model.PageCount,
                     CreatedAt = now,
-                    CoverUrl = model.CoverImageUrl,
+                    CoverUrl = string.IsNullOrWhiteSpace(model.CoverImageUrl)
+                        ? BookLookupService.PlaceholderCover
+                        : model.CoverImageUrl.Trim(),
                     UpdatedAt = now
                 };
 
@@ -140,11 +158,16 @@ namespace AutoBooks.Controllers.Admin
                 "add",
                 "book",
                 book.Id,
-                $"{model.CopiesReceived} copies of \"{book.Title}\" added");
+                existing
+                    ? $"{model.CopiesReceived} copies added to existing book \"{book.Title}\""
+                    : $"{model.CopiesReceived} copies of \"{book.Title}\" added");
 
-            TempData["InventoryMessage"] = $"{model.CopiesReceived} copies added.";
+            TempData["InventoryMessage"] = existing
+                ? $"{model.CopiesReceived} copies added to \"{book.Title}\", which was already in the catalogue."
+                : $"{model.CopiesReceived} copies of \"{book.Title}\" added.";
 
-            return RedirectToAction(nameof(Index));
+            // Straight back to the form, ISBN focused, so the next scanned book can go in.
+            return RedirectToAction(nameof(Add));
         }
 
         [HttpGet]
@@ -155,90 +178,33 @@ namespace AutoBooks.Controllers.Admin
                 return BadRequest(new { message = "ISBN is required." });
             }
 
-            var clean = new string(isbn.Where(char.IsDigit).ToArray());
+            var result = await _lookup.LookupAsync(isbn);
 
-            if (clean.Length != 10 && clean.Length != 13)
+            if (string.IsNullOrEmpty(result.Isbn13))
             {
-                return BadRequest(new { message = "ISBN must be 10 or 13 digits." });
-            }
-
-            var key = $"ISBN:{clean}";
-            var url = $"https://openlibrary.org/api/books?bibkeys={Uri.EscapeDataString(key)}&format=json&jscmd=data";
-
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-
-            using var response = await http.GetAsync(url);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                return StatusCode(502, new { message = "Lookup service unavailable." });
-            }
-
-            using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
-
-            if (!doc.RootElement.TryGetProperty(key, out var book))
-            {
-                return NotFound(new { message = "No match found for that ISBN." });
-            }
-
-            var title = book.TryGetProperty("title", out var t) ? t.GetString() ?? string.Empty : string.Empty;
-
-            var authors = book.TryGetProperty("authors", out var a)
-                ? a.EnumerateArray()
-                    .Select(x => x.GetProperty("name").GetString())
-                    .Where(s => !string.IsNullOrWhiteSpace(s))
-                    .ToList()
-                : new List<string?>();
-
-            var authorText = string.Join(", ", authors!);
-
-            var year = 0;
-
-            if (book.TryGetProperty("publish_date", out var pd))
-            {
-                var s = pd.GetString() ?? string.Empty;
-                var m = Regex.Match(s, @"\d{4}");
-
-                if (m.Success)
-                {
-                    int.TryParse(m.Value, out year);
-                }
-            }
-
-            var pages = 0;
-            var genre = string.Empty;
-
-            if (book.TryGetProperty("number_of_pages", out var np) && np.ValueKind == JsonValueKind.Number)
-            {
-                pages = np.GetInt32();
-            }
-
-            var coverImageUrl = string.Empty;
-
-            if (book.TryGetProperty("cover", out var covers))
-            {
-                var best = covers.EnumerateObject()
-                    .Where(c => c.Value.ValueKind == JsonValueKind.String && Uri.TryCreate(c.Value.GetString(), UriKind.Absolute, out _))
-                    .Select(c => (Size: c.Name, Url: c.Value.GetString()!))
-                    .OrderByDescending(c => c.Size == "large" ? 3 : c.Size == "medium" ? 2 : c.Size == "small" ? 1 : 0)
-                    .FirstOrDefault();
-
-                if (best.Size is not null)
-                {
-                    coverImageUrl = best.Url;
-                }
+                return BadRequest(new { message = result.Message });
             }
 
             return Json(new
             {
-                isbn = clean,
-                title,
-                authors = authorText,
-                publishedYear = year,
-                pageCount = pages,
-                genre,
-                category = genre,
-                coverImageUrl
+                isbn = result.Isbn13,
+                isbn10 = result.Isbn10,
+                result.Title,
+                authors = string.Join(", ", result.Authors),
+                result.Publisher,
+                result.PublishedYear,
+                result.PageCount,
+                result.Description,
+                result.CoverImageUrl,
+                result.Language,
+                result.Genre,
+                category = result.Genre,
+                result.Sources,
+                result.Missing,
+                result.Found,
+                result.Message,
+                result.IsExisting,
+                result.ExistingTotalCopies
             });
         }
 

@@ -15,12 +15,12 @@ namespace AutoBooks.Controllers.Admin
 
         [HttpGet]
         [Authorize(Roles = StaffRoles.Admin)]
-        public async Task<IActionResult> Index(string? action, string? entityType)
+        public async Task<IActionResult> Index(string? actionFilter, string? entityFilter)
         {
             var model = new AuditLogListViewModel
             {
-                ActionFilter = action?.Trim() ?? string.Empty,
-                EntityTypeFilter = entityType?.Trim() ?? string.Empty
+                ActionFilter = actionFilter?.Trim() ?? string.Empty,
+                EntityTypeFilter = entityFilter?.Trim() ?? string.Empty
             };
 
             var logs = await Db.AuditLogs

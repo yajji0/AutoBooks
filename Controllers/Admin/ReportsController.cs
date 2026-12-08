@@ -45,6 +45,8 @@ namespace AutoBooks.Controllers.Admin
             {
                 Id = r.Id,
                 Title = r.Title,
+                Description = r.Description,
+                DescriptionPreview = PreviewText(r.Description),
                 Severity = r.Severity,
                 Status = r.Status,
                 ReporterName = r.ReporterName,
@@ -53,6 +55,35 @@ namespace AutoBooks.Controllers.Admin
             }).ToList();
 
             return View(model);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Details(string id)
+        {
+            if (!ObjectId.TryParse(id, out var reportId))
+            {
+                return NotFound();
+            }
+
+            var report = await Db.ErrorReports.Find(r => r.Id == reportId).FirstOrDefaultAsync();
+
+            if (report is null)
+            {
+                return NotFound();
+            }
+
+            return View(new ErrorReportDetailsViewModel
+            {
+                Id = report.Id,
+                Title = report.Title,
+                Description = report.Description,
+                Severity = report.Severity,
+                Status = report.Status,
+                ReporterName = report.ReporterName,
+                CreatedAt = report.CreatedAt,
+                ResolvedAt = report.ResolvedAt,
+                ResolutionNotes = report.ResolutionNotes
+            });
         }
 
         [HttpGet]
@@ -109,6 +140,14 @@ namespace AutoBooks.Controllers.Admin
             TempData["ReportsMessage"] = "The report was marked resolved.";
 
             return RedirectToAction(nameof(Index));
+        }
+
+        // About 100 characters for the list, trimmed with "...".
+        private static string PreviewText(string? text)
+        {
+            var value = (text ?? string.Empty).Trim();
+
+            return value.Length <= 100 ? value : value[..100].TrimEnd() + "...";
         }
     }
 }
