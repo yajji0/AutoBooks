@@ -8,6 +8,13 @@
 
 
 <div class="space-y-6">
+    @if (TempData["InventoryMessage"] is string inventoryMessage)
+    {
+        <div class="bg-[#EAF1E6] border border-[#CFDDC8] text-[#2E4436] text-sm rounded-2xl px-6 py-3">
+            @inventoryMessage
+        </div>
+    }
+
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Book inventory / Add books</p>
         <p>@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
@@ -28,6 +35,8 @@
     </div>
 
     <form method="post" asp-controller="Inventory" asp-action="Add" class="space-y-6">
+        <input asp-for="Publisher" type="hidden" />
+        <input asp-for="Description" type="hidden" />
         <div asp-validation-summary="ModelOnly" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-6 py-3 empty:hidden"></div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -40,13 +49,14 @@
                 <div>
                     <label asp-for="Isbn" class="block text-xs font-medium text-stone-800 mb-1.5">ISBN</label>
                     <div class="flex gap-2">
-                        <input asp-for="Isbn" placeholder="Enter 10 or 13 digit ISBN"
+                        <input asp-for="Isbn" autofocus placeholder="Enter 10 or 13 digit ISBN"
                                class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                         <button type="button" id="lookup-isbn"
                                 class="bg-white border border-stone-200 text-stone-800 text-xs font-semibold px-4 py-2 rounded-xl hover:bg-stone-50 transition shrink-0">Look up</button>
                     </div>
                     <span asp-validation-for="Isbn" class="block text-[11px] text-[#B84A27] mt-1"></span>
                     <p class="text-[11px] text-stone-400 mt-1">Tip: a USB barcode scanner types the ISBN and presses Enter.</p>
+                    <p id="lookup-status" class="lookup-status" role="status"></p>
                 </div>
 
                 <div>
@@ -128,7 +138,7 @@
                         <label asp-for="CoverImageUrl" class="block text-xs font-medium text-stone-800 mb-1.5">Cover image URL</label>
                         <input asp-for="CoverImageUrl" type="text" placeholder="Auto-filled from ISBN lookup"
                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
-                        <small class="text-[10px] text-stone-400">Auto-filled from Open Library cover lookup</small>
+                        <small class="text-[10px] text-stone-400">Auto-filled from the ISBN lookup</small>
                     </div>
                 </div>
 
@@ -140,9 +150,9 @@
                     </ul>
                 </div>
 
-                <button type="submit"
+                <button type="submit" id="submit-button"
                         class="w-full bg-[#3F5C48] text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">
-                    Add copies to inventory
+                    <span id="submit-label">Add copies to inventory</span>
                 </button>
             </aside>
 
@@ -154,49 +164,126 @@
         document.addEventListener('DOMContentLoaded', function () {
             const isbnInput = document.getElementById('Isbn');
             const lookupBtn = document.getElementById('lookup-isbn');
-            if (!(isbnInput instanceof HTMLInputElement) || !(lookupBtn instanceof HTMLButtonElement)) return;
+            const status = document.getElementById('lookup-status');
+            const submitLabel = document.getElementById('submit-label');
+            if (!(isbnInput instanceof HTMLInputElement) || !(lookupBtn instanceof HTMLButtonElement) || !status) return;
+
+            const allFields = ['Title', 'Authors', 'PublishedYear', 'PageCount', 'Genre', 'Category', 'Language', 'CoverImageUrl', 'Publisher', 'Description'];
+
+            // Which input holds each metadata field. Publisher and description are saved silently.
+            const fieldInputs = {
+                title: 'Title',
+                authors: 'Authors',
+                publisher: 'Publisher',
+                year: 'PublishedYear',
+                pages: 'PageCount',
+                description: 'Description',
+                cover: 'CoverImageUrl',
+                language: 'Language',
+                genre: 'Genre'
+            };
+
+            function setValue(id, value) {
+                const input = document.getElementById(id);
+                if (input instanceof HTMLInputElement) input.value = value === null || value === undefined ? '' : value;
+            }
+
+            function clearHighlights() {
+                allFields.forEach(function (id) {
+                    const input = document.getElementById(id);
+                    if (input) input.classList.remove('lookup-missing');
+                });
+            }
+
+            function highlight(missing) {
+                missing.forEach(function (field) {
+                    const id = fieldInputs[field];
+                    const input = id ? document.getElementById(id) : null;
+                    if (input) input.classList.add('lookup-missing');
+                });
+            }
+
+            function showStatus(text, warn) {
+                status.textContent = text;
+                status.className = 'lookup-status ' + (warn ? 'lookup-status--warn' : 'lookup-status--info');
+            }
 
             async function lookup() {
-                if (!(isbnInput instanceof HTMLInputElement) || !(lookupBtn instanceof HTMLButtonElement)) return;
-
                 const isbn = isbnInput.value.trim();
-                if (!isbn) { alert('Enter an ISBN first.'); return; }
+
+                if (!isbn) {
+                    showStatus('Enter an ISBN first.', true);
+                    isbnInput.focus();
+                    return;
+                }
 
                 lookupBtn.disabled = true;
                 lookupBtn.textContent = 'Looking up…';
+                showStatus('Looking up ' + isbn + '…', false);
 
                 try {
                     const res = await fetch('/Inventory/LookupIsbn?isbn=' + encodeURIComponent(isbn), {
                         headers: { 'Accept': 'application/json' }
                     });
+                    const data = await res.json().catch(function () { return {}; });
 
                     if (!res.ok) {
-                        const err = await res.json().catch(function () { return {}; });
-                        alert(err.message || 'No match found for that ISBN.');
+                        showStatus(data.message || 'Lookup failed. Enter the details manually.', true);
                         return;
                     }
 
-                    const data = await res.json();
-                    if (!data.title) { alert('No match found for that ISBN.'); return; }
+                    clearHighlights();
+                    if (data.isbn) isbnInput.value = data.isbn;
 
-                    const titleInput = document.getElementById('Title');
-                    const authorsInput = document.getElementById('Authors');
-                    const publishedYearInput = document.getElementById('PublishedYear');
-                    const pageCountInput = document.getElementById('PageCount');
-                    const genreInput = document.getElementById('Genre');
-                    const categoryInput = document.getElementById('Category');
-                    const coverImageUrlInput = document.getElementById('CoverImageUrl');
+                    setValue('Title', data.title);
+                    setValue('Authors', data.authors);
+                    setValue('PublishedYear', data.publishedYear || '');
+                    setValue('PageCount', data.pageCount || '');
+                    setValue('Genre', data.genre);
+                    setValue('Category', data.category);
+                    setValue('Language', data.language);
+                    setValue('CoverImageUrl', data.coverImageUrl);
+                    setValue('Publisher', data.publisher);
+                    setValue('Description', data.description);
 
-                    if (titleInput instanceof HTMLInputElement) titleInput.value = data.title;
-                    if (authorsInput instanceof HTMLInputElement) authorsInput.value = data.authors;
-                    if (publishedYearInput instanceof HTMLInputElement) publishedYearInput.value = data.publishedYear;
-                    if (pageCountInput instanceof HTMLInputElement) pageCountInput.value = data.pageCount;
-                    if (genreInput instanceof HTMLInputElement) genreInput.value = data.genre;
-                    if (categoryInput instanceof HTMLInputElement) categoryInput.value = data.category;
-                    if (isbnInput instanceof HTMLInputElement) isbnInput.value = data.isbn;
-                    if (coverImageUrlInput instanceof HTMLInputElement) coverImageUrlInput.value = data.coverImageUrl;
+                    if (!data.found) {
+                        showStatus('Book not found online, please enter details manually.', true);
+                        highlight(['title', 'authors', 'publisher', 'year', 'pages', 'description', 'cover', 'language', 'genre']);
+                        setValue('Title', '');
+                        const titleInput = document.getElementById('Title');
+                        if (titleInput) titleInput.focus();
+                        return;
+                    }
+
+                    const missing = data.missing || [];
+                    highlight(missing);
+
+                    const sources = data.sources || {};
+                    const names = Object.keys(sources);
+                    const sourceText = names
+                        .map(function (field) { return field + ' (' + sources[field] + ')'; })
+                        .join(', ');
+
+                    if (data.isExisting) {
+                        showStatus('Already in the catalogue: "' + data.title + '", ' + data.existingTotalCopies +
+                            ' copies. Saving adds these copies to that book and does not create a second one.', false);
+                        if (submitLabel) submitLabel.textContent = 'Add copies to existing book';
+                    } else {
+                        if (submitLabel) submitLabel.textContent = 'Add copies to inventory';
+                        showStatus('Filled ' + names.length + ' field' + (names.length === 1 ? '' : 's') + ' from ' + sourceText + '.' +
+                            (missing.length
+                                ? ' Still missing: ' + missing.join(', ') + ' — type just those.'
+                                : ' Nothing else needed.'), false);
+                    }
+
+                    if (missing.length && !data.isExisting) {
+                        const firstMissing = document.getElementById(fieldInputs[missing[0]]);
+                        if (firstMissing instanceof HTMLInputElement) firstMissing.focus();
+                    } else {
+                        isbnInput.focus();
+                    }
                 } catch (e) {
-                    alert('Lookup failed. Check your connection.');
+                    showStatus('Lookup failed. Check your connection and enter the details manually.', true);
                 } finally {
                     lookupBtn.disabled = false;
                     lookupBtn.textContent = 'Look up';

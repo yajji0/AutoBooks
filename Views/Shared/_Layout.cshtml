@@ -1,3 +1,6 @@
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,37 +10,21 @@
     <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/login-bg.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dither-bg.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/AutoBooks.styles.css" asp-append-version="true" />
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
 </head>
 
 <body class="bg-[#FAF8F5] text-stone-900 min-h-screen flex flex-col">
 
-    <nav class="bg-white border-b border-stone-200 px-8 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-8">
-            <a href="/" aria-label="AutoBooks" title="AutoBooks" class="flex items-center text-[#3F5C48]">
-                @await Html.PartialAsync("_Logo")
-            </a>
+    <nav class="bg-white border-b border-stone-200 px-8 py-4 flex items-center gap-8">
+        <a href="/" aria-label="AutoBooks" title="AutoBooks" class="flex items-center text-[#3F5C48]">
+            @await Html.PartialAsync("_Logo")
+        </a>
 
-            <div class="flex items-center gap-6 text-sm font-medium text-stone-600">
-                <a href="/Discover" class="hover:text-[#2E4436]">Discover</a>
-                <a href="/About" class="hover:text-[#2E4436]">About</a>
-            </div>
-        </div>
-
-        <div class="flex items-center gap-3 text-sm">
-            @if (User.Identity?.IsAuthenticated == true)
-            {
-                <a href="/Overview" class="bg-[#3F5C48] text-white px-4 py-2 rounded-lg font-medium hover:bg-[#334937]">
-                    Staff workspace
-                </a>
-            }
-            else
-            {
-                <a href="/Account/Login" class="bg-[#3F5C48] text-white px-4 py-2 rounded-lg font-medium hover:bg-[#334937]">
-                    Staff Login
-                </a>
-            }
+        <div class="flex items-center gap-6 text-sm font-medium text-stone-600">
+            <a href="/Discover" class="pb-1 @(currentController == "Discover" ? "text-[#3F5C48] border-b-2 border-[#3F5C48]" : "hover:text-[#2E4436]")">Discover</a>
+            <a href="/About" class="pb-1 @(currentController == "About" ? "text-[#3F5C48] border-b-2 border-[#3F5C48]" : "hover:text-[#2E4436]")">About</a>
         </div>
     </nav>
 

@@ -3,18 +3,13 @@
 }
 
 
-<section class="login-bg-wrap bg-[#F0EEDF] border border-stone-200/80 rounded-2xl p-8 sm:p-10 mb-8 overflow-hidden">
-    <div class="login-bg login-bg--hero" aria-hidden="true">
-        <span class="blob blob-1"></span>
-        <span class="blob blob-2"></span>
-        <span class="blob blob-3"></span>
-        <span class="blob blob-4"></span>
-    </div>
+<section class="dither-hero border border-stone-200/80 rounded-2xl p-8 sm:p-10 mb-8">
+    <canvas class="dither-canvas" data-dither aria-hidden="true"></canvas>
 
-    <div class="relative max-w-2xl">
-        <p class="text-[11px] font-bold tracking-wider uppercase text-[#3F5C48] mb-2">About AutoBooks</p>
+    <div class="dither-content max-w-2xl">
+        <p class="text-[11px] font-bold tracking-wider uppercase text-stone-900 mb-2">About AutoBooks</p>
         <h1 class="font-serif text-4xl text-stone-900 tracking-tight mb-3">A small library, cared for by real people.</h1>
-        <p class="text-sm text-stone-600">
+        <p class="text-base text-stone-900">
             AutoBooks is the catalogue and lending system for our community library. This page is a placeholder —
             replace the text below with your library's own story, hours and contact details.
         </p>
@@ -45,15 +40,15 @@
         <dl class="text-sm text-stone-600 space-y-2">
             <div>
                 <dt class="text-xs font-semibold text-stone-900 uppercase tracking-wide">Opening hours</dt>
-                <dd>Monday–Friday, 8:00 AM – 5:00 PM</dd>
-                <dd>Saturday, 9:00 AM – 12:00 PM</dd>
+                <dd>Monday–Friday, 8:00 AM – 7:00 PM</dd>
+                <dd>Saturday, 9:00 AM – 7:00 PM</dd>
                 <dd>Sunday and holidays, closed</dd>
             </div>
             <div>
                 <dt class="text-xs font-semibold text-stone-900 uppercase tracking-wide">Contact</dt>
-                <dd>123 Library Street, San Jose del Monte, Bulacan</dd>
-                <dd>(044) 000-0000</dd>
-                <dd>hello@autobooks.example</dd>
+                <dd>Quirino Highway (Spine Road, Altaraza Town Center), Barangay Tungkong Mangga, San Jose Del Monte City, 3023 Bulacan</dd>
+                <dd>+63 900-942-2345</dd>
+                <dd>ranger.sports777@gmail.com</dd>
             </div>
         </dl>
     </div>
@@ -68,3 +63,5 @@
         Staff login
     </a>
 </div>
+
+<script src="~/js/dither-bg.js" asp-append-version="true"></script>

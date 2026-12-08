@@ -131,24 +131,34 @@
 
         <div class="px-6 py-3.5 border-t border-stone-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
             <p class="text-stone-500">
-                @Model.TotalCount title@(Model.TotalCount == 1 ? string.Empty : "s") · page @Model.Page of @(Model.TotalPages == 0 ? 1 : Model.TotalPages)
+                Showing @(Model.FirstIndex)-@(Model.LastIndex) of @Model.TotalCount @(Model.TotalCount == 1 ? "book" : "books")
             </p>
 
-            <div class="flex items-center gap-2">
-                @if (Model.HasPrevious)
-                {
-                    <a asp-controller="Inventory" asp-action="Index"
-                       asp-route-search="@Model.Search" asp-route-status="@Model.StatusFilter" asp-route-page="@(Model.Page - 1)"
-                       class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a>
-                }
+            @if (Model.TotalPages > 1)
+            {
+                <div class="flex flex-wrap items-center gap-2">
+                    @if (Model.HasPrevious)
+                    {
+                        <a asp-controller="Inventory" asp-action="Index"
+                           asp-route-search="@Model.Search" asp-route-status="@Model.StatusFilter" asp-route-page="@(Model.Page - 1)"
+                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a>
+                    }
 
-                @if (Model.HasNext)
-                {
-                    <a asp-controller="Inventory" asp-action="Index"
-                       asp-route-search="@Model.Search" asp-route-status="@Model.StatusFilter" asp-route-page="@(Model.Page + 1)"
-                       class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a>
-                }
-            </div>
+                    @for (var number = 1; number <= Model.TotalPages; number++)
+                    {
+                        <a asp-controller="Inventory" asp-action="Index"
+                           asp-route-search="@Model.Search" asp-route-status="@Model.StatusFilter" asp-route-page="@number"
+                           class="px-3 py-1.5 rounded-lg border font-medium transition @(number == Model.Page ? "bg-[#3F5C48] text-white border-[#3F5C48]" : "border-stone-200 text-stone-700 hover:bg-stone-50")">@number</a>
+                    }
+
+                    @if (Model.HasNext)
+                    {
+                        <a asp-controller="Inventory" asp-action="Index"
+                           asp-route-search="@Model.Search" asp-route-status="@Model.StatusFilter" asp-route-page="@(Model.Page + 1)"
+                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a>
+                    }
+                </div>
+            }
         </div>
     </section>
 </div>

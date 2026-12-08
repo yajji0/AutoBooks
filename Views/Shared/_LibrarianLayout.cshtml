@@ -18,7 +18,7 @@
             </a>
 
             <p class="px-2 text-[10px] font-bold tracking-wider uppercase text-emerald-200/60">
-                Librarian workspace
+                @(User.IsInRole(StaffRoles.Admin) ? "Admin workspace" : "Librarian workspace")
             </p>
 
             <nav class="space-y-1 text-xs font-medium">

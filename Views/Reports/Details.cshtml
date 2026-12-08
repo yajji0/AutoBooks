@@ -1,0 +1,66 @@
+@using AutoBooks.ViewModels.Admin
+@model ErrorReportDetailsViewModel
+
+@{
+    Layout = "_LibrarianLayout";
+    ViewData["Title"] = "Error report";
+}
+
+<div class="space-y-6">
+    <a asp-controller="Reports" asp-action="Index" class="inline-block text-sm font-medium text-[#3F5C48] hover:underline">← Back to error reports</a>
+
+    @if (TempData["ReportsMessage"] is string message)
+    {
+        <div class="bg-[#E7EFEA] border border-[#D4E2D6] text-[#3F5C48] text-sm rounded-2xl px-6 py-3">@message</div>
+    }
+
+    <section class="bg-white border border-stone-200/90 rounded-2xl p-6">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div>
+                <h1 class="font-serif text-3xl font-normal text-stone-900 tracking-tight">@Model.Title</h1>
+                <p class="text-xs text-stone-500 mt-1">
+                    Reported by @Model.ReporterName on @Model.CreatedAt.ToLocalTime().ToString("MMM d, yyyy 'at' HH:mm")
+                </p>
+            </div>
+
+            <span class="inline-block shrink-0 text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(Model.Status == "resolved" ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-[#F9EDE6] text-[#B84A27]")">
+                @Model.Status
+            </span>
+        </div>
+
+        <div class="mt-5 pt-5 border-t border-stone-200/80">
+            <h2 class="text-xs font-bold tracking-wider uppercase text-stone-500 mb-2">Description</h2>
+            <p class="text-sm text-stone-700 leading-relaxed whitespace-pre-line">@Model.Description</p>
+        </div>
+
+        <dl class="mt-5 pt-5 border-t border-stone-200/80 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div>
+                <dt class="font-bold tracking-wider uppercase text-stone-500 mb-1">Severity</dt>
+                <dd class="text-stone-700 capitalize">@Model.Severity</dd>
+            </div>
+            <div>
+                <dt class="font-bold tracking-wider uppercase text-stone-500 mb-1">Status</dt>
+                <dd class="text-stone-700 capitalize">@Model.Status</dd>
+            </div>
+            <div>
+                <dt class="font-bold tracking-wider uppercase text-stone-500 mb-1">Resolved</dt>
+                <dd class="text-stone-700">@(Model.ResolvedAt?.ToLocalTime().ToString("MMM d, yyyy HH:mm") ?? "—")</dd>
+            </div>
+        </dl>
+
+        @if (!string.IsNullOrWhiteSpace(Model.ResolutionNotes))
+        {
+            <div class="mt-5 pt-5 border-t border-stone-200/80">
+                <h2 class="text-xs font-bold tracking-wider uppercase text-stone-500 mb-2">Resolution notes</h2>
+                <p class="text-sm text-stone-700 leading-relaxed whitespace-pre-line">@Model.ResolutionNotes</p>
+            </div>
+        }
+
+        @if (Model.Status != "resolved")
+        {
+            <form method="post" asp-controller="Reports" asp-action="Resolve" asp-route-id="@Model.Id" class="mt-5 pt-5 border-t border-stone-200/80">
+                <button type="submit" class="bg-[#3F5C48] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#334937] transition cursor-pointer">Mark resolved</button>
+            </form>
+        }
+    </section>
+</div>

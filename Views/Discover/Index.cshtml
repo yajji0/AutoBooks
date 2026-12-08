@@ -108,7 +108,7 @@
             <div>
                 <h2 class="font-serif text-2xl text-stone-900">On our shelves</h2>
                 <p class="text-xs text-stone-500 mt-0.5">
-                    @Model.Results.Count @(Model.Results.Count == 1 ? "book" : "books")
+                    Showing @(Model.FirstIndex)-@(Model.LastIndex) of @Model.TotalCount @(Model.TotalCount == 1 ? "book" : "books")
                     @if (!string.IsNullOrEmpty(Model.Query))
                     {
                         <span>matching “@Model.Query”</span>
@@ -182,6 +182,35 @@
                     </a>
                 }
             </div>
+
+            @if (Model.TotalPages > 1)
+            {
+                <nav class="flex flex-wrap items-center justify-center gap-2 mt-8 text-xs">
+                    @if (Model.HasPrevious)
+                    {
+                        <a asp-controller="Discover" asp-action="Index"
+                           asp-route-q="@Model.Query" asp-route-author="@Model.Author" asp-route-genre="@Model.Genre"
+                           asp-route-language="@Model.Language" asp-route-sort="@Model.Sort" asp-route-page="@(Model.Page - 1)"
+                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a>
+                    }
+
+                    @for (var number = 1; number <= Model.TotalPages; number++)
+                    {
+                        <a asp-controller="Discover" asp-action="Index"
+                           asp-route-q="@Model.Query" asp-route-author="@Model.Author" asp-route-genre="@Model.Genre"
+                           asp-route-language="@Model.Language" asp-route-sort="@Model.Sort" asp-route-page="@number"
+                           class="px-3 py-1.5 rounded-lg border font-medium transition @(number == Model.Page ? "bg-[#3F5C48] text-white border-[#3F5C48]" : "border-stone-200 text-stone-700 hover:bg-stone-50")">@number</a>
+                    }
+
+                    @if (Model.HasNext)
+                    {
+                        <a asp-controller="Discover" asp-action="Index"
+                           asp-route-q="@Model.Query" asp-route-author="@Model.Author" asp-route-genre="@Model.Genre"
+                           asp-route-language="@Model.Language" asp-route-sort="@Model.Sort" asp-route-page="@(Model.Page + 1)"
+                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a>
+                    }
+                </nav>
+            }
         }
     </div>
 </div>
