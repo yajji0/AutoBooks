@@ -52,5 +52,48 @@ namespace AutoBooks.Data
 
             await db.Inventories.InsertManyAsync(inventories);
         }
+
+        // Seeds about 10 clearly-marked sample audit entries, only when the log is empty.
+        public static async Task EnsureAuditSeededAsync(MongoDBContext db)
+        {
+            var existing = await db.AuditLogs.CountDocumentsAsync(FilterDefinition<AuditLog>.Empty);
+
+            if (existing > 0)
+            {
+                return;
+            }
+
+            var staff = await db.Users.Find(FilterDefinition<StaffUser>.Empty).ToListAsync();
+
+            if (staff.Count == 0)
+            {
+                return;
+            }
+
+            var books = await db.Books.Find(FilterDefinition<Book>.Empty).Limit(2).ToListAsync();
+            var borrower = await db.Borrowers.Find(FilterDefinition<Borrower>.Empty).FirstOrDefaultAsync();
+
+            var now = DateTime.UtcNow;
+
+            string Actor(int index) => staff[index % staff.Count].FullName;
+            string Title(int index) => books.Count == 0 ? "a book" : books[index % books.Count].Title;
+            string BorrowerText() => borrower?.FullName ?? "a borrower";
+
+            var entries = new List<AuditLog>
+            {
+                new() { ActorName = Actor(0), Action = "login", EntityType = "user", Details = "Signed in from the staff login page (sample)", CreatedAt = now.AddHours(-2) },
+                new() { ActorName = Actor(1), Action = "add", EntityType = "book", Details = $"3 copies of \"{Title(0)}\" added (sample)", CreatedAt = now.AddDays(-1).AddHours(-3) },
+                new() { ActorName = Actor(0), Action = "update", EntityType = "inventory", Details = $"\"{Title(1)}\" stock set to 4 (sample)", CreatedAt = now.AddDays(-2).AddHours(-6) },
+                new() { ActorName = Actor(1), Action = "checkout", EntityType = "loan", Details = $"\"{Title(0)}\" -> {BorrowerText()} (sample)", CreatedAt = now.AddDays(-2).AddHours(-19) },
+                new() { ActorName = Actor(0), Action = "return", EntityType = "loan", Details = $"\"{Title(1)}\" returned (sample)", CreatedAt = now.AddDays(-3).AddHours(-4) },
+                new() { ActorName = Actor(1), Action = "update-status", EntityType = "borrower", EntityId = borrower?.Id, Details = $"{BorrowerText()}: marked blocked (sample)", CreatedAt = now.AddDays(-4).AddHours(-2) },
+                new() { ActorName = Actor(0), Action = "update", EntityType = "settings", Details = "Loan period set to 14 days (sample)", CreatedAt = now.AddDays(-4).AddHours(-21) },
+                new() { ActorName = Actor(0), Action = "create-staff", EntityType = "user", Details = "Created librarian3@autobooks.ph as librarian (sample)", CreatedAt = now.AddDays(-5).AddHours(-5) },
+                new() { ActorName = Actor(1), Action = "login", EntityType = "user", Details = "Signed in from the staff login page (sample)", CreatedAt = now.AddDays(-6).AddHours(-2) },
+                new() { ActorName = Actor(0), Action = "return", EntityType = "loan", Details = $"\"{Title(0)}\" returned (sample)", CreatedAt = now.AddDays(-6).AddHours(-18) }
+            };
+
+            await db.AuditLogs.InsertManyAsync(entries);
+        }
     }
 }
