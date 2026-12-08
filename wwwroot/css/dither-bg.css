@@ -1,0 +1,29 @@
+/* Dithering background for the About hero.
+   Colours come from the site palette: cream #F0EEDF and a light sage dot #D5DDD0. */
+
+.dither-hero {
+  --dither-bg: #f0eedf;
+  --dither-fg: #d5ddd0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: var(--dither-bg);
+}
+
+.dither-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  /* Keep the dots off the text: transparent on the left, visible on the right. */
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, transparent 30%, rgba(0, 0, 0, 0.25) 60%, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, transparent 30%, rgba(0, 0, 0, 0.25) 60%, #000 100%);
+}
+
+.dither-content {
+  position: relative;
+  z-index: 1;
+}

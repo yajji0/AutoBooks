@@ -3,9 +3,9 @@
    utility classes in the Razor views. Compile with `npm run build:css`. */
 
 html {
-  position: relative;
-  min-height: 100%;
-  font-size: 100%;
+    position: relative;
+    min-height: 100%;
+    font-size: 120%;
 }
 
 /* AB logo mark. Transparent, no tile; colour comes from the surrounding text colour. */
@@ -20,4 +20,33 @@ html {
 .input-validation-error {
   border-color: #dc2626;
   outline: 2px solid #fecaca;
+}
+
+/* ISBN lookup feedback on the Add book form. */
+.lookup-status {
+  display: none;
+  font-size: 12px;
+  line-height: 1.55;
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-top: 10px;
+}
+
+.lookup-status--info {
+  display: block;
+  background-color: #eaf1e6;
+  border: 1px solid #cfddc8;
+  color: #2e4436;
+}
+
+.lookup-status--warn {
+  display: block;
+  background-color: #fdf6f2;
+  border: 1px solid #e7cfc3;
+  color: #8c381e;
+}
+
+.lookup-missing {
+  border-color: #b84a27 !important;
+  background-color: #fdf6f2 !important;
 }
