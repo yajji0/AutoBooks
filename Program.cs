@@ -58,10 +58,9 @@ builder.Services
 
                 // A password reset or change gives the staff row a new stamp.
                 // An old cookie then stops working.
-                if (!string.Equals(
-                        staff.SessionStamp ?? string.Empty,
-                        context.Principal!.FindFirst("session_stamp")?.Value ?? string.Empty,
-                        StringComparison.Ordinal))
+                if (!SessionStamp.Matches(
+                        staff.SessionStamp,
+                        context.Principal!.FindFirst("session_stamp")?.Value))
                 {
                     await RejectAsync(context);
                     return;
@@ -117,6 +116,48 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<MongoDBContext>();
     await SeedData.EnsureSeededAsync(db);
     await SeedData.EnsureAuditSeededAsync(db);
+
+    // Indexes for the queries the pages run. Existing indexes are left alone.
+    await TryCreateIndexAsync(db.Users, new CreateIndexModel<StaffUser>(
+        Builders<StaffUser>.IndexKeys.Ascending(u => u.Email), new CreateIndexOptions { Unique = true }));
+    await TryCreateIndexAsync(db.Books, new CreateIndexModel<Book>(
+        Builders<Book>.IndexKeys.Ascending(b => b.Isbn13)));
+    await TryCreateIndexAsync(db.Loans, new CreateIndexModel<Loan>(
+        Builders<Loan>.IndexKeys.Ascending(l => l.ReturnedAt)));
+
+    // Old loans have no book title. Fill it while the book still exists.
+    var loansMissingTitle = await db.Loans
+        .Find(Builders<Loan>.Filter.Or(
+            Builders<Loan>.Filter.Eq(l => l.BookTitle, string.Empty),
+            Builders<Loan>.Filter.Exists(l => l.BookTitle, false)))
+        .ToListAsync();
+
+    foreach (var loan in loansMissingTitle)
+    {
+        var book = await db.Books.Find(b => b.Id == loan.BookId).FirstOrDefaultAsync();
+
+        if (book is not null)
+        {
+            await db.Loans.UpdateOneAsync(
+                l => l.Id == loan.Id,
+                Builders<Loan>.Update.Set(l => l.BookTitle, book.Title));
+        }
+    }
+
+    // One spelling for borrower status: "active" or "blocked".
+    var borrowers = await db.Borrowers.Find(_ => true).ToListAsync();
+
+    foreach (var borrower in borrowers)
+    {
+        var status = BorrowerStatus.Normalize(borrower.Status);
+
+        if (borrower.Status != status)
+        {
+            await db.Borrowers.UpdateOneAsync(
+                b => b.Id == borrower.Id,
+                Builders<Borrower>.Update.Set(b => b.Status, status));
+        }
+    }
 
     // The unique student ID index can only be made once duplicate rows are merged.
     if ((await BorrowerIdentity.FindDuplicatesAsync(db)).Count == 0)
@@ -265,6 +306,18 @@ if (args.Length >= 2 && string.Equals(args[0], "reset-admin-password", StringCom
 }
 
 app.Run();
+
+static async Task TryCreateIndexAsync<T>(IMongoCollection<T> collection, CreateIndexModel<T> index)
+{
+    try
+    {
+        await collection.Indexes.CreateOneAsync(index);
+    }
+    catch (MongoCommandException)
+    {
+        // The index already exists, or old duplicates block the unique one.
+    }
+}
 
 static async Task RejectAsync(CookieValidatePrincipalContext context)
 {

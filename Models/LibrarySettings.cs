@@ -19,14 +19,8 @@ namespace AutoBooks.Models
         [BsonElement("contactPhone")]
         public string ContactPhone { get; set; } = string.Empty;
 
-        [BsonElement("opacEnabled")]
-        public bool OpacEnabled { get; set; } = true;
-
         [BsonElement("loanPeriodDays")]
         public int LoanPeriodDays { get; set; }
-
-        [BsonElement("maxRenewals")]
-        public int MaxRenewals { get; set; }
 
         [BsonElement("overdueGraceDays")]
         public int OverdueGraceDays { get; set; }

@@ -33,7 +33,7 @@ namespace AutoBooks.Services
 
             var now = DateTime.UtcNow;
             var inventory = await GetByBookAsync(bookId);
-            var shelf = shelfLocation.Trim();
+            var shelf = (shelfLocation ?? string.Empty).Trim();
 
             if (inventory is null)
             {
@@ -65,11 +65,11 @@ namespace AutoBooks.Services
             await _db.Inventories.UpdateOneAsync(i => i.Id == inventory.Id, update);
         }
 
-        public async Task<bool> SetTotalCopiesAsync(ObjectId inventoryId, int totalCopies, string shelfLocation)
+        public async Task<bool> SetTotalCopiesAsync(ObjectId inventoryId, int totalCopies, int minimumStockLevel, string shelfLocation)
         {
             var inventory = await _db.Inventories.Find(i => i.Id == inventoryId).FirstOrDefaultAsync();
 
-            if (inventory is null || totalCopies < 0 || totalCopies < inventory.OnLoanCount)
+            if (inventory is null || totalCopies < 0 || totalCopies < inventory.OnLoanCount || minimumStockLevel < 0)
             {
                 return false;
             }
@@ -79,7 +79,8 @@ namespace AutoBooks.Services
             await _db.Inventories.UpdateOneAsync(i => i.Id == inventoryId, Builders<Inventory>.Update
                 .Set(i => i.TotalCopies, totalCopies)
                 .Inc(i => i.AvailableCount, difference)
-                .Set(i => i.ShelfLocation, shelfLocation.Trim())
+                .Set(i => i.MinimumStockLevel, minimumStockLevel)
+                .Set(i => i.ShelfLocation, (shelfLocation ?? string.Empty).Trim())
                 .Set(i => i.UpdatedAt, DateTime.UtcNow));
 
             return true;

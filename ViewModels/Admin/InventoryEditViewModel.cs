@@ -17,5 +17,7 @@ public class InventoryEditViewModel
     public int TotalCopies { get; set; }
     public int AvailableCount { get; set; }
     public int OnLoanCount { get; set; }
+    public int MinimumStockLevel { get; set; }
     public string ShelfLocation { get; set; } = string.Empty;
+    public string? ReturnUrl { get; set; }
 }

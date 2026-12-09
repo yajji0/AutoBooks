@@ -32,7 +32,7 @@
     <form method="get" asp-controller="Borrowers" asp-action="Index" class="flex gap-3">
         <input name="search" value="@Model.Search" placeholder="Search by name or student ID"
                class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#3F5C48]" />
-        <button type="submit" class="bg-[#1B4332] text-white text-xs font-semibold px-6 py-2.5 rounded-xl hover:bg-[#143326] transition cursor-pointer">Search</button>
+        <button type="submit" class="bg-[#3F5C48] text-white text-xs font-semibold px-6 py-2.5 rounded-lg hover:bg-[#334937] transition cursor-pointer">Search</button>
     </form>
 
     <section class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
@@ -74,7 +74,7 @@
                                     }
                                 </td>
                                 <td class="py-4 px-4">
-                                    <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(borrower.Status == "active" ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-[#F9EDE6] text-[#B84A27]")">
+                                    <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(string.Equals(borrower.Status, BorrowerStatus.Active, StringComparison.OrdinalIgnoreCase) ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-[#F9EDE6] text-[#B84A27]")">
                                         @borrower.Status.ToDisplayName()
                                     </span>
                                 </td>
@@ -89,6 +89,38 @@
                     }
                 </tbody>
             </table>
+        </div>
+
+        <div class="px-6 py-3.5 border-t border-stone-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <p class="text-stone-500">
+                Showing @(Model.FirstIndex)-@(Model.LastIndex) of @Model.TotalCount @(Model.TotalCount == 1 ? "borrower" : "borrowers")
+            </p>
+
+            @if (Model.TotalPages > 1)
+            {
+                <div class="flex flex-wrap items-center gap-2">
+                    @if (Model.HasPrevious)
+                    {
+                        <a asp-controller="Borrowers" asp-action="Index"
+                           asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)"
+                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a>
+                    }
+
+                    @for (var number = 1; number <= Model.TotalPages; number++)
+                    {
+                        <a asp-controller="Borrowers" asp-action="Index"
+                           asp-route-search="@Model.Search" asp-route-page="@number"
+                           class="px-3 py-1.5 rounded-lg border font-medium transition @(number == Model.Page ? "bg-[#3F5C48] text-white border-[#3F5C48]" : "border-stone-200 text-stone-700 hover:bg-stone-50")">@number</a>
+                    }
+
+                    @if (Model.HasNext)
+                    {
+                        <a asp-controller="Borrowers" asp-action="Index"
+                           asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)"
+                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a>
+                    }
+                </div>
+            }
         </div>
     </section>
 </div>

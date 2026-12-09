@@ -6,8 +6,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using System.Text.Json;
-using System.Net.Http;
 using System.Text.RegularExpressions;
 
 namespace AutoBooks.Controllers.Admin
@@ -16,11 +14,17 @@ namespace AutoBooks.Controllers.Admin
     {
         private readonly InventoryService _inventory;
         private readonly BookLookupService _lookup;
+        private readonly ILogger<InventoryController> _logger;
 
-        public InventoryController(MongoDBContext db, InventoryService inventory, BookLookupService lookup) : base(db)
+        public InventoryController(
+            MongoDBContext db,
+            InventoryService inventory,
+            BookLookupService lookup,
+            ILogger<InventoryController> logger) : base(db)
         {
             _inventory = inventory;
             _lookup = lookup;
+            _logger = logger;
         }
 
         [HttpGet]
@@ -33,9 +37,32 @@ namespace AutoBooks.Controllers.Admin
                 Page = page < 1 ? 1 : page
             };
 
-            var inventory = await Db.Inventories.Find(_ => true).ToListAsync();
-            var bookIds = inventory.Select(i => i.BookId).Distinct().ToList();
-            var books = await Db.Books.Find(Builders<Book>.Filter.In(b => b.Id, bookIds)).ToListAsync();
+            // Search the books in the database, then keep only the inventory rows
+            // for those books and the chosen stock status.
+            var bookFilter = Builders<Book>.Filter.Empty;
+
+            if (!string.IsNullOrEmpty(model.Search))
+            {
+                var pattern = new BsonRegularExpression(Regex.Escape(model.Search), "i");
+                bookFilter = Builders<Book>.Filter.Or(
+                    Builders<Book>.Filter.Regex(b => b.Title, pattern),
+                    Builders<Book>.Filter.Regex(b => b.Isbn13, pattern),
+                    Builders<Book>.Filter.AnyStringIn(b => b.Authors, pattern));
+            }
+
+            var books = await Db.Books.Find(bookFilter).ToListAsync();
+            var inventoryFilter = Builders<Inventory>.Filter.In(i => i.BookId, books.Select(b => b.Id));
+
+            if (model.StatusFilter == "Available")
+            {
+                inventoryFilter &= Builders<Inventory>.Filter.Gt(i => i.AvailableCount, 0);
+            }
+            else if (model.StatusFilter == "Out of stock")
+            {
+                inventoryFilter &= Builders<Inventory>.Filter.Eq(i => i.AvailableCount, 0);
+            }
+
+            var inventory = await Db.Inventories.Find(inventoryFilter).ToListAsync();
             var bookLookup = books.ToDictionary(b => b.Id);
 
             var rows = inventory
@@ -60,21 +87,14 @@ namespace AutoBooks.Controllers.Admin
                 })
                 .ToList();
 
-            if (!string.IsNullOrEmpty(model.Search))
-            {
-                var pattern = new Regex(Regex.Escape(model.Search), RegexOptions.IgnoreCase);
-
-                rows = rows
-                    .Where(r => pattern.IsMatch(r.Title) || pattern.IsMatch(r.Isbn13) || r.Authors.Any(a => pattern.IsMatch(a)))
-                    .ToList();
-            }
-
-            if (!string.IsNullOrEmpty(model.StatusFilter))
-            {
-                rows = rows.Where(r => string.Equals(r.Status, model.StatusFilter, StringComparison.OrdinalIgnoreCase)).ToList();
-            }
-
             model.TotalCount = rows.Count;
+
+            // After a delete the current page can be empty: fall back to the last page that has rows.
+            if (model.TotalPages > 0 && model.Page > model.TotalPages)
+            {
+                model.Page = model.TotalPages;
+            }
+
             model.Rows = rows
                 .OrderBy(r => r.Title)
                 .Skip((model.Page - 1) * model.PageSize)
@@ -110,7 +130,7 @@ namespace AutoBooks.Controllers.Admin
             }
 
             var now = DateTime.UtcNow;
-            var entered = model.Isbn.Trim();
+            var entered = (model.Isbn ?? string.Empty).Trim();
             var isbn = BookLookupService.NormalizeIsbn(entered);
 
             if (isbn.Length == 0)
@@ -118,56 +138,65 @@ namespace AutoBooks.Controllers.Admin
                 isbn = entered;
             }
 
-            // A book with the same ISBN is never created twice: the copies go onto it.
-            var book = string.IsNullOrEmpty(isbn)
-                ? null
-                : await Db.Books
-                    .Find(b => b.Isbn13 == isbn || b.Isbn10 == isbn || b.Isbn13 == entered)
-                    .FirstOrDefaultAsync();
-
-            var existing = book is not null;
-
-            if (book is null)
+            try
             {
-                book = new Book
+                // A book with the same ISBN is never created twice: the copies go onto it.
+                var book = string.IsNullOrEmpty(isbn)
+                    ? null
+                    : await Db.Books
+                        .Find(b => b.Isbn13 == isbn || b.Isbn10 == isbn || b.Isbn13 == entered)
+                        .FirstOrDefaultAsync();
+
+                var existing = book is not null;
+
+                if (book is null)
                 {
-                    Title = model.Title.Trim(),
-                    Isbn13 = isbn,
-                    Isbn10 = BookLookupService.ToIsbn10(isbn),
-                    Authors = model.Authors.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
-                    Categories = model.Category.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
-                    Genre = model.Genre.Trim(),
-                    Language = model.Language.Trim(),
-                    Publisher = model.Publisher.Trim(),
-                    Description = model.Description.Trim(),
-                    PublishedYear = model.PublishedYear,
-                    PageCount = model.PageCount,
-                    CreatedAt = now,
-                    CoverUrl = string.IsNullOrWhiteSpace(model.CoverImageUrl)
-                        ? BookLookupService.PlaceholderCover
-                        : model.CoverImageUrl.Trim(),
-                    UpdatedAt = now
-                };
+                    book = new Book
+                    {
+                        Title = model.Title.Trim(),
+                        Isbn13 = isbn,
+                        Isbn10 = BookLookupService.ToIsbn10(isbn),
+                        Authors = (model.Authors ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
+                        Categories = (model.Category ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
+                        Genre = (model.Genre ?? string.Empty).Trim(),
+                        Language = (model.Language ?? string.Empty).Trim(),
+                        Publisher = (model.Publisher ?? string.Empty).Trim(),
+                        Description = (model.Description ?? string.Empty).Trim(),
+                        PublishedYear = model.PublishedYear ?? 0,
+                        PageCount = model.PageCount ?? 0,
+                        CreatedAt = now,
+                        CoverUrl = string.IsNullOrWhiteSpace(model.CoverImageUrl)
+                            ? BookLookupService.PlaceholderCover
+                            : model.CoverImageUrl.Trim(),
+                        UpdatedAt = now
+                    };
 
-                await Db.Books.InsertOneAsync(book);
+                    await Db.Books.InsertOneAsync(book);
+                }
+
+                await _inventory.AddCopiesAsync(book.Id, model.CopiesReceived, model.ShelfLocation);
+
+                await WriteAuditAsync(
+                    AuditActions.Add,
+                    AuditEntities.Book,
+                    book.Id,
+                    existing
+                        ? $"{model.CopiesReceived} copies added to existing book \"{book.Title}\""
+                        : $"{model.CopiesReceived} copies of \"{book.Title}\" added");
+
+                TempData["InventoryMessage"] = existing
+                    ? $"Book saved. {model.CopiesReceived} copies added to \"{book.Title}\", which was already in the catalogue."
+                    : $"Book saved. {model.CopiesReceived} copies of \"{book.Title}\" added.";
+
+                // Straight back to the form, ISBN focused, so the next scanned book can go in.
+                return RedirectToAction(nameof(Add));
             }
-
-            await _inventory.AddCopiesAsync(book.Id, model.CopiesReceived, model.ShelfLocation);
-
-            await WriteAuditAsync(
-                AuditActions.Add,
-                AuditEntities.Book,
-                book.Id,
-                existing
-                    ? $"{model.CopiesReceived} copies added to existing book \"{book.Title}\""
-                    : $"{model.CopiesReceived} copies of \"{book.Title}\" added");
-
-            TempData["InventoryMessage"] = existing
-                ? $"{model.CopiesReceived} copies added to \"{book.Title}\", which was already in the catalogue."
-                : $"{model.CopiesReceived} copies of \"{book.Title}\" added.";
-
-            // Straight back to the form, ISBN focused, so the next scanned book can go in.
-            return RedirectToAction(nameof(Add));
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Adding book \"{Title}\" (ISBN {Isbn}) failed.", model.Title, entered);
+                ModelState.AddModelError(string.Empty, "The book could not be saved. Please try again.");
+                return View(model);
+            }
         }
 
         [HttpGet]
@@ -209,7 +238,7 @@ namespace AutoBooks.Controllers.Admin
         }
 
         [HttpGet]
-        public async Task<IActionResult> Edit(string id)
+        public async Task<IActionResult> Edit(string id, string? returnUrl)
         {
             if (!ObjectId.TryParse(id, out var inventoryId))
             {
@@ -243,7 +272,9 @@ namespace AutoBooks.Controllers.Admin
                 TotalCopies = inventory.TotalCopies,
                 AvailableCount = inventory.AvailableCount,
                 OnLoanCount = inventory.OnLoanCount,
-                ShelfLocation = inventory.ShelfLocation
+                MinimumStockLevel = inventory.MinimumStockLevel,
+                ShelfLocation = inventory.ShelfLocation,
+                ReturnUrl = returnUrl
             });
         }
 
@@ -258,6 +289,19 @@ namespace AutoBooks.Controllers.Admin
                 return NotFound();
             }
 
+            // The form only posts stock fields, so keep the book details for the page and the audit.
+            var book = await Db.Books.Find(b => b.Id == inventory.BookId).FirstOrDefaultAsync();
+
+            if (book is not null)
+            {
+                model.Title = book.Title;
+                model.Authors = string.Join(", ", book.Authors);
+                model.Isbn13 = book.Isbn13;
+                model.Genre = book.Genre;
+                model.Language = book.Language;
+                model.PageCount = book.PageCount;
+            }
+
             if (model.TotalCopies < inventory.OnLoanCount)
             {
                 ModelState.AddModelError(
@@ -265,33 +309,47 @@ namespace AutoBooks.Controllers.Admin
                     $"At least {inventory.OnLoanCount} copies are currently borrowed.");
             }
 
+            if (model.MinimumStockLevel < 0)
+            {
+                ModelState.AddModelError(nameof(model.MinimumStockLevel), "The low stock level cannot be negative.");
+            }
+
             if (!ModelState.IsValid)
             {
                 return View(model);
             }
 
-            var updated = await _inventory.SetTotalCopiesAsync(inventory.Id, model.TotalCopies, model.ShelfLocation);
-
-            if (!updated)
+            try
             {
-                ModelState.AddModelError(nameof(model.TotalCopies), "The stock change could not be applied.");
+                var updated = await _inventory.SetTotalCopiesAsync(inventory.Id, model.TotalCopies, model.MinimumStockLevel, model.ShelfLocation);
+
+                if (!updated)
+                {
+                    ModelState.AddModelError(nameof(model.TotalCopies), "The stock change could not be applied.");
+                    return View(model);
+                }
+
+                await WriteAuditAsync(
+                    AuditActions.Update,
+                    AuditEntities.Inventory,
+                    inventory.Id,
+                    $"\"{book?.Title}\" stock set to {model.TotalCopies}");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Updating stock for inventory {InventoryId} failed.", inventory.Id);
+                ModelState.AddModelError(string.Empty, "The stock change could not be saved. Please try again.");
                 return View(model);
             }
 
-            await WriteAuditAsync(
-                AuditActions.Update,
-                AuditEntities.Inventory,
-                inventory.Id,
-                $"\"{model.Title}\" stock set to {model.TotalCopies}");
+            TempData["InventoryMessage"] = "Book saved. Inventory updated.";
 
-            TempData["InventoryMessage"] = "Inventory updated.";
-
-            return RedirectToAction(nameof(Index));
+            return RedirectToBack(model.ReturnUrl);
         }
 
         [HttpGet]
         [Authorize(Roles = StaffRoles.Admin)]
-        public async Task<IActionResult> Delete(string id)
+        public async Task<IActionResult> Delete(string id, string? returnUrl)
         {
             if (!ObjectId.TryParse(id, out var inventoryId))
             {
@@ -322,14 +380,15 @@ namespace AutoBooks.Controllers.Admin
                 ShelfLocation = inventory.ShelfLocation,
                 TotalCopies = inventory.TotalCopies,
                 OnLoanCount = inventory.OnLoanCount,
-                ActiveLoans = await CountActiveLoansAsync(book.Id)
+                ActiveLoans = await CountActiveLoansAsync(book.Id),
+                ReturnUrl = returnUrl
             });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = StaffRoles.Admin)]
-        public async Task<IActionResult> DeleteConfirmed(string id)
+        public async Task<IActionResult> DeleteConfirmed(string id, string? returnUrl)
         {
             if (!ObjectId.TryParse(id, out var inventoryId))
             {
@@ -354,21 +413,39 @@ namespace AutoBooks.Controllers.Admin
             {
                 TempData["InventoryMessage"] = $"\"{book.Title}\" still has copies on loan. Take them back first.";
 
-                return RedirectToAction(nameof(Index));
+                return RedirectToBack(returnUrl);
             }
 
-            await Db.Inventories.DeleteManyAsync(i => i.BookId == book.Id);
-            await Db.Books.DeleteOneAsync(b => b.Id == book.Id);
+            try
+            {
+                await Db.Inventories.DeleteManyAsync(i => i.BookId == book.Id);
+                await Db.Books.DeleteOneAsync(b => b.Id == book.Id);
 
-            await WriteAuditAsync(
-                AuditActions.Delete,
-                AuditEntities.Book,
-                book.Id,
-                $"\"{book.Title}\" removed with {inventory.TotalCopies} copies");
+                await WriteAuditAsync(
+                    AuditActions.Delete,
+                    AuditEntities.Book,
+                    book.Id,
+                    $"\"{book.Title}\" removed with {inventory.TotalCopies} copies");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Deleting book {BookId} failed.", book.Id);
+                TempData["InventoryMessage"] = $"\"{book.Title}\" could not be deleted. Please try again.";
+
+                return RedirectToBack(returnUrl);
+            }
 
             TempData["InventoryMessage"] = $"\"{book.Title}\" was removed from the catalogue.";
 
-            return RedirectToAction(nameof(Index));
+            return RedirectToBack(returnUrl);
+        }
+
+        // Only follow a local list URL. Anything else goes to the default inventory list.
+        private IActionResult RedirectToBack(string? returnUrl)
+        {
+            return !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+                ? LocalRedirect(returnUrl)
+                : RedirectToAction(nameof(Index));
         }
 
         private Task<long> CountActiveLoansAsync(ObjectId bookId)

@@ -4,6 +4,7 @@ using AutoBooks.ViewModels.Admin;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using static AutoBooks.Services.UtcDate;
 
 namespace AutoBooks.Controllers.Admin
 {
@@ -79,8 +80,5 @@ namespace AutoBooks.Controllers.Admin
 
             return View(model);
         }
-
-        private static DateTime AsUtc(DateTime value) =>
-            value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
     }
 }

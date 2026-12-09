@@ -75,22 +75,9 @@ namespace AutoBooks.Controllers
                 ? Builders<Book>.Filter.Empty
                 : Builders<Book>.Filter.And(filters);
 
-            var books = await _db.Books.Find(filter).ToListAsync();
-
-            // Small catalogue, so sorting here keeps it simple.
-            books = model.Sort switch
-            {
-                "title-za" => books.OrderByDescending(b => b.Title, StringComparer.OrdinalIgnoreCase).ToList(),
-                "newest" => books.OrderByDescending(b => b.PublishedYear).ToList(),
-                "oldest" => books.OrderBy(b => b.PublishedYear).ToList(),
-                "author-az" => books.OrderBy(b => b.Authors.FirstOrDefault() ?? string.Empty, StringComparer.OrdinalIgnoreCase).ToList(),
-                _ => books.OrderBy(b => b.Title, StringComparer.OrdinalIgnoreCase).ToList()
-            };
-
-            var bookIds = books.Select(b => b.Id).ToList();
-
-            // Page the grid: 12 books at a time.
-            model.TotalCount = books.Count;
+            // Count, sort and page in the database. The collation keeps title
+            // sorting case-insensitive, as it was in memory.
+            model.TotalCount = (int)await _db.Books.CountDocumentsAsync(filter);
             model.Page = page < 1 ? 1 : page;
 
             if (model.TotalPages > 0 && model.Page > model.TotalPages)
@@ -98,10 +85,25 @@ namespace AutoBooks.Controllers
                 model.Page = model.TotalPages;
             }
 
-            var pageBooks = books
+            var sortBy = model.Sort switch
+            {
+                "title-za" => Builders<Book>.Sort.Descending(b => b.Title),
+                "newest" => Builders<Book>.Sort.Descending(b => b.PublishedYear),
+                "oldest" => Builders<Book>.Sort.Ascending(b => b.PublishedYear),
+                "author-az" => Builders<Book>.Sort.Ascending(b => b.Authors),
+                _ => Builders<Book>.Sort.Ascending(b => b.Title)
+            };
+
+            var findOptions = new FindOptions
+            {
+                Collation = new Collation("en", strength: CollationStrength.Secondary)
+            };
+
+            var pageBooks = await _db.Books.Find(filter, findOptions)
+                .Sort(sortBy)
                 .Skip((model.Page - 1) * model.PageSize)
-                .Take(model.PageSize)
-                .ToList();
+                .Limit(model.PageSize)
+                .ToListAsync();
 
             var inventories = await _db.Inventories
                 .Find(Builders<Inventory>.Filter.In(i => i.BookId, pageBooks.Select(b => b.Id)))

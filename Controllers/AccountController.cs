@@ -19,6 +19,9 @@ namespace AutoBooks.Controllers
         // Cookie claim that tells the app the staff member must pick a new password first.
         private const string MustChangePasswordClaim = "must_change_password";
 
+        // Cookie claim that ties the cookie to the current password. A reset changes it.
+        private const string SessionStampClaim = "session_stamp";
+
         private readonly MongoDBContext _db;
 
         public AccountController(MongoDBContext db)
@@ -43,6 +46,13 @@ namespace AutoBooks.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
+            // A copy often adds a space or a newline. Trim the ends, never the inside.
+            model.Email = (model.Email ?? string.Empty).Trim();
+            model.Password = (model.Password ?? string.Empty).Trim();
+
+            ModelState.Clear();
+            TryValidateModel(model);
+
             var viewModel = new LoginViewModel
             {
                 Email = model.Email,
@@ -55,14 +65,34 @@ namespace AutoBooks.Controllers
                 return View(viewModel);
             }
 
-            var email = model.Email!.Trim().ToLowerInvariant();
+            var email = model.Email.ToLowerInvariant();
+
+            if (LoginThrottle.IsBlocked(email))
+            {
+                ModelState.AddModelError(string.Empty, "Too many failed attempts. Try again in 15 minutes.");
+                return View(viewModel);
+            }
+
             var staff = await _db.Users.Find(u => u.Email == email).FirstOrDefaultAsync();
 
-            if (staff is null || !PasswordMatches(staff, model.Password!))
+            if (staff is null || !PasswordMatches(staff, model.Password))
             {
+                LoginThrottle.Fail(email);
+
+                await Audit.WriteAsync(
+                    _db,
+                    email,
+                    AuditActions.LoginFailed,
+                    AuditEntities.User,
+                    staff?.Id,
+                    "Failed sign-in",
+                    HttpContext.Connection.RemoteIpAddress?.ToString());
+
                 ModelState.AddModelError(string.Empty, "Email or password is incorrect.");
                 return View(viewModel);
             }
+
+            LoginThrottle.Reset(email);
 
             if (!StaffRoles.All.Contains(staff.Role) ||
                 !string.Equals(staff.Status, "Active", StringComparison.OrdinalIgnoreCase))
@@ -72,6 +102,10 @@ namespace AutoBooks.Controllers
             }
 
             await SignInStaffAsync(staff, model.RememberMe);
+
+            await _db.Users.UpdateOneAsync(
+                u => u.Id == staff.Id,
+                Builders<StaffUser>.Update.Set(u => u.LastLoginAt, DateTime.UtcNow));
 
             await Audit.WriteAsync(
                 _db,
@@ -149,31 +183,41 @@ namespace AutoBooks.Controllers
 
             ViewData["MustChangePassword"] = staff.MustChangePassword;
 
+            // Trim the ends of every password, then validate the trimmed values.
+            model.CurrentPassword = (model.CurrentPassword ?? string.Empty).Trim();
+            model.NewPassword = (model.NewPassword ?? string.Empty).Trim();
+            model.ConfirmPassword = (model.ConfirmPassword ?? string.Empty).Trim();
+
+            ModelState.Clear();
+            TryValidateModel(model);
+
             if (!ModelState.IsValid)
             {
                 return View(model);
             }
 
-            if (!PasswordMatches(staff, model.CurrentPassword!))
+            if (!PasswordMatches(staff, model.CurrentPassword))
             {
                 ModelState.AddModelError(nameof(model.CurrentPassword), "Your current password is incorrect.");
                 return View(model);
             }
 
             // The new password must be different from the one that is set now.
-            if (PasswordMatches(staff, model.NewPassword!))
+            if (PasswordMatches(staff, model.NewPassword))
             {
                 ModelState.AddModelError(nameof(model.NewPassword), "Choose a password that is different from the current one.");
                 return View(model);
             }
 
-            staff.PasswordHash = Hasher.HashPassword(staff, model.NewPassword!);
+            staff.PasswordHash = Hasher.HashPassword(staff, model.NewPassword);
+            staff.SessionStamp = Guid.NewGuid().ToString("N");
 
             await _db.Users.UpdateOneAsync(
                 u => u.Id == staff.Id,
                 Builders<StaffUser>.Update
                     .Set(u => u.PasswordHash, staff.PasswordHash)
                     .Set(u => u.MustChangePassword, false)
+                    .Set(u => u.SessionStamp, staff.SessionStamp)
                     .Set(u => u.UpdatedAt, DateTime.UtcNow));
 
             staff.MustChangePassword = false;
@@ -230,6 +274,11 @@ namespace AutoBooks.Controllers
             if (staff.MustChangePassword)
             {
                 claims.Add(new Claim(MustChangePasswordClaim, "true"));
+            }
+
+            if (!string.IsNullOrEmpty(staff.SessionStamp))
+            {
+                claims.Add(new Claim(SessionStampClaim, staff.SessionStamp));
             }
 
             await HttpContext.SignInAsync(

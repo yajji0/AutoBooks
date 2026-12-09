@@ -15,7 +15,7 @@
 
     <div>
         <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight">Audit log.</h1>
-        <p class="text-sm text-stone-600 mt-1.5">The last 200 recorded staff actions.</p>
+        <p class="text-sm text-stone-600 mt-1.5">All recorded staff actions.</p>
     </div>
 
     <form method="get" asp-controller="AuditLogs" asp-action="Index" class="flex flex-col sm:flex-row gap-3">
@@ -81,6 +81,38 @@
                     }
                 </tbody>
             </table>
+        </div>
+
+        <div class="px-6 py-3.5 border-t border-stone-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <p class="text-stone-500">
+                Showing @(Model.FirstIndex)-@(Model.LastIndex) of @Model.TotalCount @(Model.TotalCount == 1 ? "entry" : "entries")
+            </p>
+
+            @if (Model.TotalPages > 1)
+            {
+                <div class="flex flex-wrap items-center gap-2">
+                    @if (Model.HasPrevious)
+                    {
+                        <a asp-controller="AuditLogs" asp-action="Index"
+                           asp-route-actionFilter="@Model.ActionFilter" asp-route-entityFilter="@Model.EntityTypeFilter" asp-route-page="@(Model.Page - 1)"
+                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a>
+                    }
+
+                    @for (var number = 1; number <= Model.TotalPages; number++)
+                    {
+                        <a asp-controller="AuditLogs" asp-action="Index"
+                           asp-route-actionFilter="@Model.ActionFilter" asp-route-entityFilter="@Model.EntityTypeFilter" asp-route-page="@number"
+                           class="px-3 py-1.5 rounded-lg border font-medium transition @(number == Model.Page ? "bg-[#3F5C48] text-white border-[#3F5C48]" : "border-stone-200 text-stone-700 hover:bg-stone-50")">@number</a>
+                    }
+
+                    @if (Model.HasNext)
+                    {
+                        <a asp-controller="AuditLogs" asp-action="Index"
+                           asp-route-actionFilter="@Model.ActionFilter" asp-route-entityFilter="@Model.EntityTypeFilter" asp-route-page="@(Model.Page + 1)"
+                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a>
+                    }
+                </div>
+            }
         </div>
     </section>
 </div>

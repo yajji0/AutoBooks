@@ -5,6 +5,17 @@ namespace AutoBooks.ViewModels.Circulation;
 public class CirculationIndexViewModel
 {
     public string Search { get; set; } = string.Empty;
+
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 25;
+    public int TotalCount { get; set; }
+
+    public int TotalPages => PageSize <= 0 ? 0 : (int)Math.Ceiling(TotalCount / (double)PageSize);
+    public bool HasPrevious => Page > 1;
+    public bool HasNext => Page < TotalPages;
+    public int FirstIndex => TotalCount == 0 ? 0 : (Page - 1) * PageSize + 1;
+    public int LastIndex => Math.Min(Page * PageSize, TotalCount);
+
     public List<LoanRowViewModel> Loans { get; set; } = new();
 }
 
@@ -32,6 +43,14 @@ public class CheckoutViewModel
     public string FullName { get; set; } = string.Empty;
     public string Course { get; set; } = string.Empty;
     public string Contact { get; set; } = string.Empty;
+
+    // Set when the posted student ID is already saved, so the page can show it beside the form.
+    public string ExistingName { get; set; } = string.Empty;
+    public string ExistingContact { get; set; } = string.Empty;
+    public string ExistingCourse { get; set; } = string.Empty;
+
+    // "keep" or "update" from the duplicate panel. Empty on the first submit.
+    public string DuplicateChoice { get; set; } = string.Empty;
 }
 
 public class ReturnViewModel

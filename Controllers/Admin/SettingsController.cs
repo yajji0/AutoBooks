@@ -18,12 +18,10 @@ namespace AutoBooks.Controllers.Admin
         [Authorize(Roles = StaffRoles.Admin)]
         public async Task<IActionResult> Index()
         {
-            var policy = await Db.Settings.Find(s => s.Id == "library_policy").FirstOrDefaultAsync();
-
-            if (policy is null)
-            {
-                return View(new SettingsViewModel());
-            }
+            // A fresh database has no settings row. Use the policy defaults so the
+            // form never shows, or saves, zeros.
+            var policy = await Db.Settings.Find(s => s.Id == "library_policy").FirstOrDefaultAsync()
+                ?? await LibraryPolicy.GetAsync(Db);
 
             return View(new SettingsViewModel
             {
@@ -32,7 +30,6 @@ namespace AutoBooks.Controllers.Admin
                 ContactEmail = policy.ContactEmail,
                 ContactPhone = policy.ContactPhone,
                 LoanPeriodDays = policy.LoanPeriodDays,
-                MaxRenewals = policy.MaxRenewals,
                 OverdueGraceDays = policy.OverdueGraceDays,
                 MaxActiveLoans = policy.MaxActiveLoans,
                 FinePerDayPhp = policy.FinePerDayPhp,
@@ -45,6 +42,26 @@ namespace AutoBooks.Controllers.Admin
         [Authorize(Roles = StaffRoles.Admin)]
         public async Task<IActionResult> Index(SettingsViewModel model)
         {
+            if (model.LoanPeriodDays < 1)
+            {
+                ModelState.AddModelError(string.Empty, "The borrowing period needs at least 1 day.");
+            }
+
+            if (model.MaxActiveLoans < 1)
+            {
+                ModelState.AddModelError(string.Empty, "Each borrower needs at least 1 book.");
+            }
+
+            if (model.OverdueGraceDays < 0)
+            {
+                ModelState.AddModelError(string.Empty, "Grace days cannot be negative.");
+            }
+
+            if (model.FinePerDayPhp < 0)
+            {
+                ModelState.AddModelError(string.Empty, "The fine cannot be negative.");
+            }
+
             if (!ModelState.IsValid)
             {
                 return View(model);
@@ -56,7 +73,6 @@ namespace AutoBooks.Controllers.Admin
                 .Set(s => s.ContactEmail, model.ContactEmail.Trim())
                 .Set(s => s.ContactPhone, model.ContactPhone.Trim())
                 .Set(s => s.LoanPeriodDays, model.LoanPeriodDays)
-                .Set(s => s.MaxRenewals, model.MaxRenewals)
                 .Set(s => s.OverdueGraceDays, model.OverdueGraceDays)
                 .Set(s => s.MaxActiveLoans, model.MaxActiveLoans)
                 .Set(s => s.FinePerDayPhp, model.FinePerDayPhp)
@@ -67,6 +83,12 @@ namespace AutoBooks.Controllers.Admin
                 s => s.Id == "library_policy",
                 update,
                 new UpdateOptions { IsUpsert = true });
+
+            await WriteAuditAsync(
+                AuditActions.Update,
+                AuditEntities.Settings,
+                null,
+                "Library settings saved");
 
             TempData["SettingsMessage"] = "Library settings saved.";
 

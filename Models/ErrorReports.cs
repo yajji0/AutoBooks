@@ -29,6 +29,9 @@ namespace AutoBooks.Models
         [BsonElement("resolvedAt")]
         public DateTime? ResolvedAt { get; set; }
 
+        [BsonElement("resolvedBy")]
+        public string? ResolvedBy { get; set; }
+
         [BsonElement("resolutionNotes")]
         public string? ResolutionNotes { get; set; }
     }

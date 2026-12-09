@@ -4,7 +4,9 @@ using AutoBooks.Services;
 using AutoBooks.ViewModels.Admin;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MongoDB.Bson;
 using MongoDB.Driver;
+using System.Text.RegularExpressions;
 
 namespace AutoBooks.Controllers.Admin
 {
@@ -16,12 +18,13 @@ namespace AutoBooks.Controllers.Admin
 
         [HttpGet]
         [Authorize(Roles = StaffRoles.Admin)]
-        public async Task<IActionResult> Index(string? actionFilter, string? entityFilter)
+        public async Task<IActionResult> Index(string? actionFilter, string? entityFilter, int page = 1)
         {
             var model = new AuditLogListViewModel
             {
                 ActionFilter = actionFilter?.Trim() ?? string.Empty,
-                EntityTypeFilter = entityFilter?.Trim() ?? string.Empty
+                EntityTypeFilter = entityFilter?.Trim() ?? string.Empty,
+                Page = page < 1 ? 1 : page
             };
 
             var actions = await Db.AuditLogs.Distinct<string>("action", FilterDefinition<AuditLog>.Empty).ToListAsync();
@@ -39,25 +42,39 @@ namespace AutoBooks.Controllers.Admin
                 .OrderBy(e => e.ToEntityDisplayName(), StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            var logs = await Db.AuditLogs
-                .Find(_ => true)
-                .SortByDescending(l => l.CreatedAt)
-                .Limit(200)
-                .ToListAsync();
+            var filters = new List<FilterDefinition<AuditLog>>();
 
             if (!string.IsNullOrEmpty(model.ActionFilter))
             {
-                logs = logs
-                    .Where(l => string.Equals(l.Action, model.ActionFilter, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
+                filters.Add(Builders<AuditLog>.Filter.Regex(
+                    l => l.Action,
+                    new BsonRegularExpression($"^{Regex.Escape(model.ActionFilter)}$", "i")));
             }
 
             if (!string.IsNullOrEmpty(model.EntityTypeFilter))
             {
-                logs = logs
-                    .Where(l => string.Equals(l.EntityType, model.EntityTypeFilter, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
+                filters.Add(Builders<AuditLog>.Filter.Regex(
+                    l => l.EntityType,
+                    new BsonRegularExpression($"^{Regex.Escape(model.EntityTypeFilter)}$", "i")));
             }
+
+            var filter = filters.Count == 0
+                ? Builders<AuditLog>.Filter.Empty
+                : Builders<AuditLog>.Filter.And(filters);
+
+            model.TotalCount = (int)await Db.AuditLogs.CountDocumentsAsync(filter);
+
+            if (model.TotalPages > 0 && model.Page > model.TotalPages)
+            {
+                model.Page = model.TotalPages;
+            }
+
+            var logs = await Db.AuditLogs
+                .Find(filter)
+                .SortByDescending(l => l.CreatedAt)
+                .Skip((model.Page - 1) * model.PageSize)
+                .Limit(model.PageSize)
+                .ToListAsync();
 
             model.Logs = logs.Select(l => new AuditRowViewModel
             {

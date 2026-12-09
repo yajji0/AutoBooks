@@ -25,8 +25,5 @@ namespace AutoBooks.Models
 
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
-
-        [BsonElement("legacyUserId")]
-        public ObjectId? LegacyUserId { get; set; }
     }
 }

@@ -22,25 +22,39 @@ namespace AutoBooks.Controllers.Admin
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(int page = 1)
         {
-            var users = await Db.Users.Find(_ => true).SortBy(u => u.FullName).ToListAsync();
-
             var model = new StaffAccountsViewModel
             {
+                Page = page < 1 ? 1 : page,
                 CurrentUserId = ObjectId.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
                     ? id
-                    : null,
-                Rows = users.Select(u => new StaffRowViewModel
-                {
-                    Id = u.Id,
-                    FullName = u.FullName,
-                    Email = u.Email,
-                    Role = u.Role,
-                    Status = u.Status,
-                    LastLoginAt = u.LastLoginAt
-                }).ToList()
+                    : null
             };
+
+            model.TotalCount = (int)await Db.Users.CountDocumentsAsync(FilterDefinition<StaffUser>.Empty);
+
+            if (model.TotalPages > 0 && model.Page > model.TotalPages)
+            {
+                model.Page = model.TotalPages;
+            }
+
+            var users = await Db.Users
+                .Find(_ => true)
+                .SortBy(u => u.FullName)
+                .Skip((model.Page - 1) * model.PageSize)
+                .Limit(model.PageSize)
+                .ToListAsync();
+
+            model.Rows = users.Select(u => new StaffRowViewModel
+            {
+                Id = u.Id,
+                FullName = u.FullName,
+                Email = u.Email,
+                Role = u.Role,
+                Status = u.Status,
+                LastLoginAt = u.LastLoginAt
+            }).ToList();
 
             if (TempData["TempPassword"] is string temp)
             {
@@ -139,6 +153,8 @@ namespace AutoBooks.Controllers.Admin
                 Builders<StaffUser>.Update
                     .Set(u => u.PasswordHash, staff.PasswordHash)
                     .Set(u => u.MustChangePassword, true)
+                    // New stamp so the staff member's old sessions are signed out.
+                    .Set(u => u.SessionStamp, Guid.NewGuid().ToString("N"))
                     .Set(u => u.UpdatedAt, DateTime.UtcNow));
 
             await WriteAuditAsync(

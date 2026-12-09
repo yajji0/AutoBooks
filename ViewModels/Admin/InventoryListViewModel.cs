@@ -51,6 +51,7 @@ public class InventoryDeleteViewModel
     public int TotalCopies { get; set; }
     public int OnLoanCount { get; set; }
     public long ActiveLoans { get; set; }
+    public string? ReturnUrl { get; set; }
 
     public bool CanDelete => ActiveLoans == 0;
 }

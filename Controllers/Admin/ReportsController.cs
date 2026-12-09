@@ -1,9 +1,11 @@
 using AutoBooks.Data;
 using AutoBooks.Models;
+using AutoBooks.Services;
 using AutoBooks.ViewModels.Admin;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using System.Text.RegularExpressions;
 
 namespace AutoBooks.Controllers.Admin
 {
@@ -14,32 +16,48 @@ namespace AutoBooks.Controllers.Admin
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? status, string? severity)
+        public async Task<IActionResult> Index(string? status, string? severity, int page = 1)
         {
             var model = new ErrorReportListViewModel
             {
                 StatusFilter = status ?? string.Empty,
-                SeverityFilter = severity ?? string.Empty
+                SeverityFilter = severity ?? string.Empty,
+                Page = page < 1 ? 1 : page
             };
 
-            var reports = await Db.ErrorReports
-                .Find(_ => true)
-                .SortByDescending(r => r.CreatedAt)
-                .ToListAsync();
+            var filters = new List<FilterDefinition<ErrorReports>>();
 
             if (!string.IsNullOrEmpty(model.StatusFilter))
             {
-                reports = reports
-                    .Where(r => string.Equals(r.Status, model.StatusFilter, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
+                filters.Add(Builders<ErrorReports>.Filter.Regex(
+                    r => r.Status,
+                    new BsonRegularExpression($"^{Regex.Escape(model.StatusFilter)}$", "i")));
             }
 
             if (!string.IsNullOrEmpty(model.SeverityFilter))
             {
-                reports = reports
-                    .Where(r => string.Equals(r.Severity, model.SeverityFilter, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
+                filters.Add(Builders<ErrorReports>.Filter.Regex(
+                    r => r.Severity,
+                    new BsonRegularExpression($"^{Regex.Escape(model.SeverityFilter)}$", "i")));
             }
+
+            var filter = filters.Count == 0
+                ? Builders<ErrorReports>.Filter.Empty
+                : Builders<ErrorReports>.Filter.And(filters);
+
+            model.TotalCount = (int)await Db.ErrorReports.CountDocumentsAsync(filter);
+
+            if (model.TotalPages > 0 && model.Page > model.TotalPages)
+            {
+                model.Page = model.TotalPages;
+            }
+
+            var reports = await Db.ErrorReports
+                .Find(filter)
+                .SortByDescending(r => r.CreatedAt)
+                .Skip((model.Page - 1) * model.PageSize)
+                .Limit(model.PageSize)
+                .ToListAsync();
 
             model.Reports = reports.Select(r => new ErrorReportRowViewModel
             {
@@ -51,7 +69,8 @@ namespace AutoBooks.Controllers.Admin
                 Status = r.Status,
                 ReporterName = r.ReporterName,
                 CreatedAt = r.CreatedAt,
-                ResolvedAt = r.ResolvedAt
+                ResolvedAt = r.ResolvedAt,
+                ResolvedBy = r.ResolvedBy
             }).ToList();
 
             return View(model);
@@ -82,6 +101,7 @@ namespace AutoBooks.Controllers.Admin
                 ReporterName = report.ReporterName,
                 CreatedAt = report.CreatedAt,
                 ResolvedAt = report.ResolvedAt,
+                ResolvedBy = report.ResolvedBy,
                 ResolutionNotes = report.ResolutionNotes
             });
         }
@@ -118,7 +138,7 @@ namespace AutoBooks.Controllers.Admin
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Resolve(string id, string? notes)
+        public async Task<IActionResult> Resolve(string id, string? notes, string? returnUrl)
         {
             if (!ObjectId.TryParse(id, out var reportId))
             {
@@ -135,14 +155,70 @@ namespace AutoBooks.Controllers.Admin
             await Db.ErrorReports.UpdateOneAsync(r => r.Id == report.Id, Builders<ErrorReports>.Update
                 .Set(r => r.Status, "resolved")
                 .Set(r => r.ResolvedAt, DateTime.UtcNow)
+                .Set(r => r.ResolvedBy, StaffName)
                 .Set(r => r.ResolutionNotes, string.IsNullOrWhiteSpace(notes) ? null : notes.Trim()));
 
-            TempData["ReportsMessage"] = "The report was marked resolved.";
+            await WriteAuditAsync(
+                AuditActions.ReportResolved,
+                AuditEntities.ErrorReport,
+                report.Id,
+                report.Title);
+
+            TempData["ReportsMessage"] = "Report resolved.";
+            TempData["UndoReportId"] = report.Id.ToString();
+
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
+            }
 
             return RedirectToAction(nameof(Index));
         }
 
-        // About 100 characters for the list, trimmed with "...".
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Reopen(string id, string? returnUrl)
+        {
+            if (!ObjectId.TryParse(id, out var reportId))
+            {
+                return NotFound();
+            }
+
+            var report = await Db.ErrorReports.Find(r => r.Id == reportId).FirstOrDefaultAsync();
+
+            if (report is null)
+            {
+                return NotFound();
+            }
+
+            var oldNotes = report.ResolutionNotes;
+
+            await Db.ErrorReports.UpdateOneAsync(r => r.Id == report.Id, Builders<ErrorReports>.Update
+                .Set(r => r.Status, "open")
+                .Set(r => r.ResolvedAt, (DateTime?)null)
+                .Set(r => r.ResolvedBy, (string?)null)
+                .Set(r => r.ResolutionNotes, (string?)null));
+
+            var details = string.IsNullOrWhiteSpace(oldNotes)
+                ? report.Title
+                : $"{report.Title} (previous resolution notes: {oldNotes})";
+
+            await WriteAuditAsync(
+                AuditActions.ReportReopened,
+                AuditEntities.ErrorReport,
+                report.Id,
+                details);
+
+            TempData["ReportsMessage"] = "Report reopened.";
+
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
         private static string PreviewText(string? text)
         {
             var value = (text ?? string.Empty).Trim();

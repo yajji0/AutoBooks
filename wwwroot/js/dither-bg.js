@@ -1,5 +1,3 @@
-// Animated ordered-dither background for the About hero.
-// Small canvas at 1/4 size, scaled up by CSS. No libraries.
 (function () {
   var canvas = document.querySelector("[data-dither]");
   if (!canvas) return;
@@ -7,8 +5,8 @@
   var ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  var SCALE = 4;              // render at 1/4 of the hero size
-  var FPS = 16;               // slow, cheap animation
+  var SCALE = 4;              
+  var FPS = 16;               
   var FRAME_MS = 1000 / FPS;
   var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 

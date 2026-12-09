@@ -58,7 +58,7 @@
             <p class="text-xs font-medium text-stone-500">Overdue books</p>
             <div class="mt-4">
                 <p class="font-serif text-3xl text-stone-900">@Model.OverdueBooks</p>
-                <p class="text-[11px] font-medium text-[#B84A27] mt-1">@Model.Overdue.Count need follow-up</p>
+                <p class="text-[11px] font-medium text-[#B84A27] mt-1">@Model.OverdueBooks need follow-up</p>
             </div>
         </div>
     </div>
@@ -106,7 +106,11 @@
                                 <td class="py-4 px-4 text-stone-700">@row.Genre</td>
                                 <td class="py-4 px-4 font-semibold text-stone-900">
                                     @row.AvailableCount / @row.TotalCopies
-                                    @if (row.LowStock)
+                                    @if (row.AvailableCount == 0)
+                                    {
+                                        <span class="block text-[10px] font-normal text-[#B84A27]">Out of stock</span>
+                                    }
+                                    else if (row.LowStock)
                                     {
                                         <span class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F9EDE6] text-[#B84A27]">Low stock</span>
                                     }

@@ -62,7 +62,7 @@
                                     <td class="py-4 px-4 text-stone-600">@loan.DueAt.ToLocalTime().ToString("MMM d, yyyy")</td>
                                     <td class="py-4 px-4">
                                         <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(loan.DaysOverdue > 0 ? "bg-[#F9EDE6] text-[#B84A27]" : "bg-[#E7EFEA] text-[#3F5C48]")">
-                                            @(loan.DaysOverdue > 0 ? $"{loan.DaysOverdue} days late" : "On time")
+                                            @(loan.DaysOverdue > 0 ? $"{loan.DaysOverdue} day{(loan.DaysOverdue == 1 ? "" : "s")} late" : "On time")
                                         </span>
                                     </td>
                                     <td class="py-4 px-6">

@@ -28,7 +28,7 @@ namespace AutoBooks.Services
 
                     var loans = await db.Loans.Find(l => l.ReturnedAt == null && l.Status != "overdue").ToListAsync(stoppingToken);
                     var overdueIds = loans
-                        .Where(l => AsUtc(l.DueAt) < now)
+                        .Where(l => UtcDate.AsUtc(l.DueAt) < now)
                         .Select(l => l.Id)
                         .ToList();
 
@@ -50,8 +50,5 @@ namespace AutoBooks.Services
                 await Task.Delay(TimeSpan.FromHours(24), stoppingToken);
             }
         }
-
-        private static DateTime AsUtc(DateTime value) =>
-            value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
     }
 }

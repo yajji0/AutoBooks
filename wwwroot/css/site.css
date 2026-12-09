@@ -76,6 +76,24 @@ textarea.rounded-2xl {
 .staff-sidebar {
     width: var(--sidebar-width);
     padding: 12px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    flex-direction: column;
+    flex-shrink: 0;
+    align-self: flex-start;
+}
+
+.staff-sidebar-top {
+    flex-shrink: 0;
+}
+
+.staff-sidebar .staff-nav {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin-top: 20px;
 }
 
 .staff-sidebar .staff-nav a {
@@ -87,6 +105,8 @@ textarea.rounded-2xl {
 
 .staff-sidebar .staff-user-card {
     padding: 10px;
+    margin-top: auto;
+    flex-shrink: 0;
 }
 
 .staff-sidebar .staff-user-card p {

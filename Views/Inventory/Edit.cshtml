@@ -41,12 +41,19 @@
                 <p class="text-xs text-stone-500 mt-0.5">Copies currently borrowed cannot be removed.</p>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                     <label asp-for="TotalCopies" class="block text-xs font-medium text-stone-800 mb-1.5">Total copies</label>
                     <input asp-for="TotalCopies" type="number" min="0"
                            class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                     <span asp-validation-for="TotalCopies" class="block text-[11px] text-[#B84A27] mt-1"></span>
+                </div>
+
+                <div>
+                    <label asp-for="MinimumStockLevel" class="block text-xs font-medium text-stone-800 mb-1.5">Low stock level</label>
+                    <input asp-for="MinimumStockLevel" type="number" min="0"
+                           class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                    <span asp-validation-for="MinimumStockLevel" class="block text-[11px] text-[#B84A27] mt-1"></span>
                 </div>
 
                 <div>

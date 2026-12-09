@@ -1,10 +1,12 @@
 using AutoBooks.Data;
 using AutoBooks.Models;
+using AutoBooks.Services;
 using AutoBooks.ViewModels.Borrowers;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using System.Text.RegularExpressions;
+using static AutoBooks.Services.UtcDate;
 
 namespace AutoBooks.Controllers.Admin
 {
@@ -15,9 +17,13 @@ namespace AutoBooks.Controllers.Admin
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? search)
+        public async Task<IActionResult> Index(string? search, int page = 1)
         {
-            var model = new BorrowerListViewModel { Search = search?.Trim() ?? string.Empty };
+            var model = new BorrowerListViewModel
+            {
+                Search = search?.Trim() ?? string.Empty,
+                Page = page < 1 ? 1 : page
+            };
 
             var filter = Builders<Borrower>.Filter.Empty;
 
@@ -29,8 +35,28 @@ namespace AutoBooks.Controllers.Admin
                     Builders<Borrower>.Filter.Regex(b => b.StudentId, rx));
             }
 
-            var borrowers = await Db.Borrowers.Find(filter).SortBy(b => b.FullName).ToListAsync();
-            var activeLoans = await Db.Loans.Find(l => l.ReturnedAt == null).ToListAsync();
+            model.TotalCount = (int)await Db.Borrowers.CountDocumentsAsync(filter);
+
+            if (model.TotalPages > 0 && model.Page > model.TotalPages)
+            {
+                model.Page = model.TotalPages;
+            }
+
+            var borrowers = await Db.Borrowers
+                .Find(filter)
+                .SortBy(b => b.FullName)
+                .Skip((model.Page - 1) * model.PageSize)
+                .Limit(model.PageSize)
+                .ToListAsync();
+
+            var borrowerIds = borrowers.Select(b => b.Id).ToList();
+            var activeLoans = borrowerIds.Count == 0
+                ? new List<Loan>()
+                : await Db.Loans.Find(Builders<Loan>.Filter.And(
+                        Builders<Loan>.Filter.Eq(l => l.ReturnedAt, (DateTime?)null),
+                        Builders<Loan>.Filter.In(l => l.BorrowerId, borrowerIds)))
+                    .ToListAsync();
+
             var now = DateTime.UtcNow;
 
             model.Borrowers = borrowers.Select(b =>
@@ -64,16 +90,42 @@ namespace AutoBooks.Controllers.Admin
         public async Task<IActionResult> Create(BorrowerFormViewModel model)
         {
             model.FullName = (model.FullName ?? string.Empty).Trim();
-            model.StudentId = (model.StudentId ?? string.Empty).Trim();
+            model.Course = (model.Course ?? string.Empty).Trim();
+            model.Contact = (model.Contact ?? string.Empty).Trim();
+            model.StudentId = BorrowerIdentity.Normalize(model.StudentId);
 
             if (string.IsNullOrWhiteSpace(model.StudentId))
             {
                 ModelState.AddModelError(nameof(model.StudentId), "A student ID is required.");
+                return View(model);
             }
 
-            if (await StudentIdExistsAsync(model.StudentId, ObjectId.Empty))
+            var existing = await BorrowerIdentity.FindAsync(Db, model.StudentId);
+
+            if (existing is not null)
             {
-                ModelState.AddModelError(nameof(model.StudentId), "That student ID is already registered.");
+                ShowExisting(model, existing);
+
+                if (model.Action == "update")
+                {
+                    await Db.Borrowers.UpdateOneAsync(b => b.Id == existing.Id, Builders<Borrower>.Update
+                        .Set(b => b.StudentId, model.StudentId)
+                        .Set(b => b.FullName, string.IsNullOrWhiteSpace(model.FullName) ? existing.FullName : model.FullName)
+                        .Set(b => b.Course, string.IsNullOrWhiteSpace(model.Course) ? existing.Course : model.Course)
+                        .Set(b => b.Contact, string.IsNullOrWhiteSpace(model.Contact) ? existing.Contact : model.Contact));
+
+                    TempData["BorrowerMessage"] = $"Student ID {model.StudentId} updated. No second record was made.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                if (model.Action == "keep")
+                {
+                    TempData["BorrowerMessage"] = $"Student ID {model.StudentId} already exists. The saved record was kept.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                ModelState.AddModelError(nameof(model.StudentId), "This student ID already exists.");
+                return View(model);
             }
 
             if (!ModelState.IsValid)
@@ -81,19 +133,48 @@ namespace AutoBooks.Controllers.Admin
                 return View(model);
             }
 
-            await Db.Borrowers.InsertOneAsync(new Borrower
+            try
             {
-                FullName = model.FullName,
-                StudentId = model.StudentId,
-                Course = (model.Course ?? string.Empty).Trim(),
-                Contact = (model.Contact ?? string.Empty).Trim(),
-                Status = string.IsNullOrWhiteSpace(model.Status) ? "Active" : model.Status,
-                CreatedAt = DateTime.UtcNow
-            });
+                await Db.Borrowers.InsertOneAsync(new Borrower
+                {
+                    FullName = model.FullName,
+                    StudentId = model.StudentId,
+                    Course = model.Course,
+                    Contact = model.Contact,
+                    Status = BorrowerStatus.Normalize(model.Status),
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+            catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
+            {
+                // Two staff saved the same ID at the same time. The unique index caught it.
+                var saved = await BorrowerIdentity.FindAsync(Db, model.StudentId);
+
+                if (saved is not null)
+                {
+                    ShowExisting(model, saved);
+                }
+
+                ModelState.AddModelError(nameof(model.StudentId), "This student ID already exists.");
+                return View(model);
+            }
+
+            await WriteAuditAsync(
+                AuditActions.Add,
+                AuditEntities.Borrower,
+                null,
+                $"Added borrower {model.FullName} ({model.StudentId})");
 
             TempData["BorrowerMessage"] = "Borrower added.";
 
             return RedirectToAction(nameof(Index));
+        }
+
+        private static void ShowExisting(BorrowerFormViewModel model, Borrower borrower)
+        {
+            model.ExistingName = borrower.FullName;
+            model.ExistingContact = borrower.Contact;
+            model.ExistingCourse = borrower.Course;
         }
 
         [HttpGet]
@@ -139,14 +220,16 @@ namespace AutoBooks.Controllers.Admin
             }
 
             model.FullName = (model.FullName ?? string.Empty).Trim();
-            model.StudentId = (model.StudentId ?? string.Empty).Trim();
+            model.StudentId = BorrowerIdentity.Normalize(model.StudentId);
 
             if (string.IsNullOrWhiteSpace(model.StudentId))
             {
                 ModelState.AddModelError(nameof(model.StudentId), "A student ID is required.");
             }
 
-            if (await StudentIdExistsAsync(model.StudentId, borrowerId))
+            var sameId = await BorrowerIdentity.FindAsync(Db, model.StudentId);
+
+            if (sameId is not null && sameId.Id != borrowerId)
             {
                 ModelState.AddModelError(nameof(model.StudentId), "That student ID is already registered.");
             }
@@ -161,7 +244,13 @@ namespace AutoBooks.Controllers.Admin
                 .Set(b => b.StudentId, model.StudentId)
                 .Set(b => b.Course, (model.Course ?? string.Empty).Trim())
                 .Set(b => b.Contact, (model.Contact ?? string.Empty).Trim())
-                .Set(b => b.Status, string.IsNullOrWhiteSpace(model.Status) ? "Active" : model.Status));
+                .Set(b => b.Status, BorrowerStatus.Normalize(model.Status)));
+
+            await WriteAuditAsync(
+                AuditActions.Update,
+                AuditEntities.Borrower,
+                borrower.Id,
+                $"Updated borrower {model.FullName} ({model.StudentId})");
 
             TempData["BorrowerMessage"] = "Borrower updated.";
 
@@ -202,7 +291,7 @@ namespace AutoBooks.Controllers.Admin
                 Loans = loans.Select(l => new BorrowerLoanRowViewModel
                 {
                     LoanId = l.Id,
-                    BookTitle = bookLookup.GetValueOrDefault(l.BookId)?.Title ?? string.Empty,
+                    BookTitle = bookLookup.GetValueOrDefault(l.BookId)?.Title ?? l.BookTitle,
                     CheckedOutAt = l.CheckedOutAt,
                     DueAt = l.DueAt,
                     ReturnedAt = l.ReturnedAt,
@@ -214,21 +303,5 @@ namespace AutoBooks.Controllers.Admin
 
             return View(model);
         }
-
-        private async Task<bool> StudentIdExistsAsync(string studentId, ObjectId excludeId)
-        {
-            var rx = new BsonRegularExpression("^" + Regex.Escape(studentId) + "$", "i");
-            var filter = Builders<Borrower>.Filter.Regex(b => b.StudentId, rx);
-
-            if (excludeId != ObjectId.Empty)
-            {
-                filter = Builders<Borrower>.Filter.And(filter, Builders<Borrower>.Filter.Ne(b => b.Id, excludeId));
-            }
-
-            return await Db.Borrowers.Find(filter).AnyAsync();
-        }
-
-        private static DateTime AsUtc(DateTime value) =>
-            value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
     }
 }

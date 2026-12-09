@@ -20,9 +20,6 @@ namespace AutoBooks.Models
         [BsonElement("description")]
         public string Description { get; set; } = string.Empty;
 
-        [BsonElement("edition")]
-        public string Edition { get; set; } = string.Empty;
-
         [BsonElement("genre")]
         public string Genre { get; set; } = string.Empty;
 

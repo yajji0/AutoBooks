@@ -17,6 +17,10 @@ namespace AutoBooks.Models
         [BsonElement("bookId")]
         public ObjectId BookId { get; set; }
 
+        // Kept on the loan so history still shows the title after the book is deleted.
+        [BsonElement("bookTitle")]
+        public string BookTitle { get; set; } = string.Empty;
+
         [BsonElement("checkedOutAt")]
         public DateTime CheckedOutAt { get; set; }
 
@@ -28,9 +32,6 @@ namespace AutoBooks.Models
 
         [BsonElement("status")]
         public string Status { get; set; } = "Active";
-
-        [BsonElement("renewalCount")]
-        public int RenewalCount { get; set; }
 
         [BsonElement("fineAmount")]
         public decimal? FineAmount { get; set; }

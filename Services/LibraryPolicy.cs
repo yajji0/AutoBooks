@@ -13,7 +13,6 @@ namespace AutoBooks.Services
             return settings ?? new LibrarySettings
             {
                 LoanPeriodDays = 14,
-                MaxRenewals = 2,
                 OverdueGraceDays = 2,
                 MaxActiveLoans = 5,
                 FinePerDayPhp = 10m,
