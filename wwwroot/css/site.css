@@ -93,7 +93,12 @@ textarea.rounded-2xl {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    scrollbar-width: none;
     margin-top: 20px;
+}
+
+.staff-sidebar .staff-nav::-webkit-scrollbar {
+    display: none;
 }
 
 .staff-sidebar .staff-nav a {
@@ -211,4 +216,312 @@ input[type="password"]::-ms-clear {
 .lookup-missing {
   border-color: #b84a27 !important;
   background-color: #fdf6f2 !important;
+}
+
+/* Confirm dialog, centred in the window. */
+dialog.confirm-dialog {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  margin: auto;
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  width: 380px;
+  max-width: calc(100vw - 16px);
+}
+
+dialog.confirm-dialog::backdrop {
+  background: rgba(41, 37, 36, 0.35);
+}
+
+.confirm-card {
+  background: #fff;
+  border: 1px solid #e7e5e4;
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(41, 37, 36, 0.18);
+  padding: 16px;
+  width: 100%;
+  max-width: calc(100vw - 32px);
+}
+
+/* Help tips next to labels. */
+.help-tip {
+  position: relative;
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.help-tip-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid #a8a29e;
+  color: #57534e;
+  font-size: 11px;
+  line-height: 1;
+  background: #fff;
+  cursor: pointer;
+}
+
+.help-tip-text {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  width: 230px;
+  background: #292524;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(41, 37, 36, 0.25);
+}
+
+.help-tip:hover .help-tip-text,
+.help-tip:focus-within .help-tip-text,
+.help-tip.open .help-tip-text {
+  display: block;
+}
+
+/* Text row actions, copied from the Borrowers table (History = green, Edit = stone). */
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.row-actions a,
+.row-actions button {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  color: #57534e;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.row-actions a:hover,
+.row-actions button:hover {
+  text-decoration: underline;
+}
+
+.row-actions .primary {
+  color: #3f5c48;
+}
+
+.row-actions .danger {
+  color: #b84a27;
+}
+
+.row-actions a:focus-visible,
+.row-actions button:focus-visible {
+  outline: 2px solid #3f5c48;
+  outline-offset: 2px;
+}
+
+.row-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.row-actions button:disabled:hover {
+  text-decoration: none;
+}
+
+/* Collapsible staff sidebar. Width transitions; reduced motion turns it off. */
+.staff-sidebar {
+    transition: width 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .staff-sidebar {
+        transition: none;
+    }
+}
+
+.staff-sidebar-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-left: auto;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #d6e4d8;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.staff-sidebar-toggle:hover {
+    background: #244836;
+    color: #fff;
+}
+
+.staff-sidebar-toggle:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+/* Head row holds the logo and the toggle. */
+.sidebar-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+/* Collapsed: about 64px, icons only, centred. */
+.staff-sidebar.collapsed {
+    width: 64px;
+    padding: 12px 8px;
+}
+
+.staff-sidebar.collapsed .sidebar-label,
+.staff-sidebar.collapsed .staff-user-card .user-text {
+    display: none;
+}
+
+.staff-sidebar.collapsed .staff-nav a {
+    justify-content: center;
+    padding: 10px 0;
+}
+
+.staff-sidebar.collapsed .ab-logo {
+    height: 28px;
+}
+
+.staff-sidebar.collapsed .sidebar-head {
+    flex-direction: column;
+    align-items: center;
+}
+
+.staff-sidebar.collapsed .staff-sidebar-toggle {
+    margin-left: 0;
+    margin-top: 4px;
+}
+
+.staff-sidebar.collapsed .staff-sidebar-toggle svg {
+    transform: rotate(180deg);
+}
+
+/* Tooltips on icon-only nav items and the collapsed user icon. */
+.staff-sidebar .staff-nav a,
+.sidebar-user-btn {
+    position: relative;
+}
+
+.staff-sidebar.collapsed .staff-nav a::after,
+.sidebar-user-btn::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 40;
+    background: #292524;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.4;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+}
+
+.staff-sidebar.collapsed .staff-nav a:hover::after,
+.staff-sidebar.collapsed .staff-nav a:focus-visible::after,
+.sidebar-user-btn:hover::after,
+.sidebar-user-btn:focus-visible::after {
+    opacity: 1;
+}
+
+.staff-sidebar .staff-nav a[aria-current="page"] {
+    background: #244836;
+    color: #fff;
+}
+
+/* Popover shown from the user icon when collapsed. */
+.sidebar-popover {
+    position: absolute;
+    left: calc(100% + 12px);
+    bottom: 0;
+    z-index: 50;
+    width: 200px;
+    background: #fff;
+    color: #292524;
+    border: 1px solid #e7e5e4;
+    border-radius: var(--radius-md);
+    box-shadow: 0 12px 32px rgba(41, 37, 36, 0.25);
+    padding: 12px;
+}
+
+.sidebar-popover[hidden] {
+    display: none;
+}
+
+.sidebar-popover a,
+.sidebar-popover button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: #3f5c48;
+    background: none;
+    border: 0;
+    padding: 6px 0 0;
+    cursor: pointer;
+}
+
+.sidebar-popover a:hover,
+.sidebar-popover button:hover {
+    text-decoration: underline;
+}
+
+/* Before the body script runs, the head script marks a saved collapsed choice on <html>. */
+html.sidebar-collapsed-init .staff-sidebar {
+    width: 64px;
+    padding: 12px 8px;
+}
+
+html.sidebar-collapsed-init .staff-sidebar .sidebar-label,
+html.sidebar-collapsed-init .staff-sidebar .staff-user-card .user-text {
+    display: none;
+}
+
+html.sidebar-collapsed-init .staff-sidebar .staff-nav a {
+    justify-content: center;
+    padding: 10px 0;
+}
+
+html.sidebar-collapsed-init .staff-sidebar .ab-logo {
+    height: 28px;
+}
+
+html.sidebar-collapsed-init .staff-sidebar .sidebar-head {
+    flex-direction: column;
+    align-items: center;
+}
+
+html.sidebar-collapsed-init .staff-sidebar .staff-sidebar-toggle {
+    margin-left: 0;
+    margin-top: 4px;
+}
+
+html.sidebar-collapsed-init .sidebar-user-btn,
+.staff-sidebar.collapsed .sidebar-user-btn {
+    display: flex !important;
 }
