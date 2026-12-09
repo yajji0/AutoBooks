@@ -21,7 +21,7 @@ namespace AutoBooks.Models
         public string Contact { get; set; } = string.Empty;
 
         [BsonElement("status")]
-        public string Status { get; set; } = "active";
+        public string Status { get; set; } = "Active";
 
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }

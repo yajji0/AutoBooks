@@ -27,7 +27,10 @@ namespace AutoBooks.Models
         public string Role { get; set; } = "librarian";
 
         [BsonElement("status")]
-        public string Status { get; set; } = "active";
+        public string Status { get; set; } = "Active";
+
+        [BsonElement("mustChangePassword")]
+        public bool MustChangePassword { get; set; }
 
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }

@@ -27,7 +27,7 @@ namespace AutoBooks.Models
         public DateTime? ReturnedAt { get; set; }
 
         [BsonElement("status")]
-        public string Status { get; set; } = "active";
+        public string Status { get; set; } = "Active";
 
         [BsonElement("renewalCount")]
         public int RenewalCount { get; set; }
