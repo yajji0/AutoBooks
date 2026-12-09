@@ -32,6 +32,10 @@ namespace AutoBooks.Models
         [BsonElement("mustChangePassword")]
         public bool MustChangePassword { get; set; }
 
+        // Changes on each password reset, so old cookies stop working.
+        [BsonElement("sessionStamp")]
+        public string SessionStamp { get; set; } = string.Empty;
+
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
 
