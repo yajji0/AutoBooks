@@ -2,10 +2,100 @@
    Layout, colour, spacing and typography are handled by Tailwind CSS
    utility classes in the Razor views. Compile with `npm run build:css`. */
 
+:root {
+    /* One small set of corners. Buttons and fields use sm, cards and panels use md. */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --sidebar-width: 180px;
+    --font-button: 'Jost', 'Segoe UI', Arial, sans-serif;
+}
+
+/* Jost, served from wwwroot/static. Only the variable files are available. */
+@font-face {
+    font-family: 'Jost';
+    src: url('/static/Jost-VariableFont_wght.ttf') format('truetype');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Jost';
+    src: url('/static/Jost-Italic-VariableFont_wght.ttf') format('truetype');
+    font-weight: 100 900;
+    font-style: italic;
+    font-display: swap;
+}
+
+/* Buttons do not inherit fonts, so set the button font for every button. */
+button,
+input[type="submit"],
+input[type="button"],
+input[type="reset"],
+.btn,
+.login-cta,
+/* Links styled as buttons: solid green and pagination. */
+a[class*="bg-[#3F5C48]"],
+a[class*="px-3 py-1.5 rounded-lg"] {
+    font-family: var(--font-button);
+}
+
 html {
     position: relative;
     min-height: 100%;
     font-size: 120%;
+}
+
+/* Less rounded corners everywhere. These override the Tailwind utility values. */
+.rounded-lg {
+    border-radius: var(--radius-sm);
+}
+
+.rounded-xl,
+.rounded-2xl,
+.rounded-3xl {
+    border-radius: var(--radius-md);
+}
+
+button.rounded-lg,
+button.rounded-xl,
+button.rounded-2xl,
+input.rounded-lg,
+input.rounded-xl,
+input.rounded-2xl,
+select.rounded-lg,
+select.rounded-xl,
+select.rounded-2xl,
+textarea.rounded-lg,
+textarea.rounded-xl,
+textarea.rounded-2xl {
+    border-radius: var(--radius-sm);
+}
+
+/* Narrower staff sidebar: 30% less than the old 256px, tighter items, no wrapping. */
+.staff-sidebar {
+    width: var(--sidebar-width);
+    padding: 12px;
+}
+
+.staff-sidebar .staff-nav a {
+    font-size: 13px;
+    padding: 9px 10px;
+    gap: 10px;
+    white-space: nowrap;
+}
+
+.staff-sidebar .staff-user-card {
+    padding: 10px;
+}
+
+.staff-sidebar .staff-user-card p {
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.staff-sidebar .staff-user-card p + p {
+    font-size: 10px;
 }
 
 /* AB logo mark. Transparent, no tile; colour comes from the surrounding text colour. */
@@ -79,7 +169,7 @@ input[type="password"]::-ms-clear {
   display: none;
   font-size: 12px;
   line-height: 1.55;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   padding: 8px 12px;
   margin-top: 10px;
 }

@@ -124,6 +124,48 @@
   pointer-events: none;
 }
 
+/* White note over the video needs a soft shadow to stay readable. */
+.login-copy {
+  text-shadow: 0 1px 2px rgba(20, 32, 24, 0.65), 0 2px 14px rgba(20, 32, 24, 0.55);
+}
+
+/* Catalogue button: site green, no text shadow. */
+.login-cta {
+  display: inline-block;
+  background: #3f5c48;
+  color: #fff;
+  font-family: var(--font-button);
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  padding: 8px 18px;
+  border: 1px solid #6e8c74;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 6px 18px rgba(20, 32, 24, 0.35);
+  text-shadow: none;
+  transition: background-color 0.2s ease;
+}
+
+.login-cta:hover {
+  background: #334937;
+}
+
+.login-cta:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.login-cta-note {
+  margin-top: 16px;
+  max-width: 24rem;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(20, 32, 24, 0.65), 0 2px 14px rgba(20, 32, 24, 0.55);
+}
+
 .login-card {
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(12px);
