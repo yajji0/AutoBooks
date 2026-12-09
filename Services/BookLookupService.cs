@@ -123,7 +123,6 @@ namespace AutoBooks.Services
             result.Isbn13 = isbn13;
             result.Isbn10 = ToIsbn10(isbn13);
 
-            // 1. A book already on file is the cache: never fetch the same ISBN twice.
             var cached = await _db.Books
                 .Find(b => b.Isbn13 == isbn13 || b.Isbn10 == isbn13)
                 .FirstOrDefaultAsync();
@@ -157,7 +156,6 @@ namespace AutoBooks.Services
                 return Finish(result);
             }
 
-            // 2. Open Library.
             var openLibrary = await FetchOpenLibraryAsync(isbn13);
 
             if (openLibrary is not null)
