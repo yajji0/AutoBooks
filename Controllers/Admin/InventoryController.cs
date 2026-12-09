@@ -103,23 +103,50 @@ namespace AutoBooks.Controllers.Admin
         }
 
         [HttpGet]
-        public IActionResult Add()
+        public async Task<IActionResult> Add()
         {
-            return View(new AddBooksViewModel());
+            var genres = await (await Db.Books.DistinctAsync(b => b.Genre, FilterDefinition<Book>.Empty)).ToListAsync();
+            var languages = await (await Db.Books.DistinctAsync(b => b.Language, FilterDefinition<Book>.Empty)).ToListAsync();
+            var model = new AddBooksViewModel
+            {
+                Genres = genres.Where(g => !string.IsNullOrWhiteSpace(g)).OrderBy(g => g).ToList(),
+                Languages = languages.Where(g => !string.IsNullOrWhiteSpace(g)).OrderBy(g => g).ToList()
+            };
+            return View(model);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Add(AddBooksViewModel model)
         {
-            if (string.IsNullOrWhiteSpace(model.Title))
-            {
-                ModelState.AddModelError(nameof(model.Title), "A title is required.");
-            }
+            model.Title = BookFormValidator.Collapse(model.Title);
+            model.Authors = BookFormValidator.Collapse(model.Authors);
+            model.Publisher = BookFormValidator.Collapse(model.Publisher);
+            model.Genre = BookFormValidator.Collapse(model.Genre);
+            model.Category = BookFormValidator.Collapse(model.Category);
+            model.Language = BookFormValidator.Collapse(model.Language);
+            model.ShelfLocation = BookFormValidator.Collapse(model.ShelfLocation);
+            model.CoverImageUrl = (model.CoverImageUrl ?? string.Empty).Trim();
+            model.Description = (model.Description ?? string.Empty).Trim();
 
-            if (model.CopiesReceived < 1)
+            var problem = BookFormValidator.Check(model.Isbn, model.Title, model.Authors, model.Publisher,
+                model.PublishedYear, model.PageCount, model.ShelfLocation, model.CoverImageUrl, model.Description,
+                model.CopiesReceived, 0);
+
+            if (problem is not null)
             {
-                ModelState.AddModelError(nameof(model.CopiesReceived), "Enter at least one copy.");
+                var field = problem.StartsWith("This ISBN") ? nameof(model.Isbn)
+                    : problem.StartsWith("Title") ? nameof(model.Title)
+                    : problem.StartsWith("Authors") ? nameof(model.Authors)
+                    : problem.StartsWith("Publisher") ? nameof(model.Publisher)
+                    : problem.StartsWith("Published") ? nameof(model.PublishedYear)
+                    : problem.StartsWith("Pages") ? nameof(model.PageCount)
+                    : problem.StartsWith("Copies") ? nameof(model.CopiesReceived)
+                    : problem.StartsWith("Shelf") ? nameof(model.ShelfLocation)
+                    : problem.StartsWith("Cover") ? nameof(model.CoverImageUrl)
+                    : problem.StartsWith("Description") ? nameof(model.Description)
+                    : string.Empty;
+                ModelState.AddModelError(field, problem);
             }
 
             if (!ModelState.IsValid)
@@ -198,9 +225,9 @@ namespace AutoBooks.Controllers.Admin
         [HttpGet]
         public async Task<IActionResult> LookupIsbn(string isbn)
         {
-            if (string.IsNullOrWhiteSpace(isbn))
+            if (!IsbnValidator.IsValid(isbn))
             {
-                return BadRequest(new { message = "ISBN is required." });
+                return BadRequest(new { message = IsbnValidator.InvalidMessage });
             }
 
             var result = await _lookup.LookupAsync(isbn);
@@ -304,9 +331,21 @@ namespace AutoBooks.Controllers.Admin
                     $"At least {inventory.OnLoanCount} copies are currently borrowed.");
             }
 
-            if (model.MinimumStockLevel < 0)
+            if (model.MinimumStockLevel < 0 || model.MinimumStockLevel > 100)
             {
-                ModelState.AddModelError(nameof(model.MinimumStockLevel), "The low stock level cannot be negative.");
+                ModelState.AddModelError(nameof(model.MinimumStockLevel), "Low stock level must be 0 to 100.");
+            }
+
+            model.ShelfLocation = BookFormValidator.Collapse(model.ShelfLocation);
+
+            if (!BookFormValidator.ValidShelf(model.ShelfLocation))
+            {
+                ModelState.AddModelError(nameof(model.ShelfLocation), "Shelf location may use only letters, numbers, dashes, dots, and spaces (max 20).");
+            }
+
+            if (model.TotalCopies < 0)
+            {
+                ModelState.AddModelError(nameof(model.TotalCopies), "Total copies cannot be negative.");
             }
 
             if (!ModelState.IsValid)

@@ -21,17 +21,43 @@ namespace AutoBooks.Controllers.Admin
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(int page = 1)
+        public async Task<IActionResult> Index(string? search, string? roleFilter, string? statusFilter, int page = 1)
         {
             var model = new StaffAccountsViewModel
             {
+                Search = search?.Trim() ?? string.Empty,
+                RoleFilter = roleFilter?.Trim() ?? string.Empty,
+                StatusFilter = statusFilter?.Trim() ?? string.Empty,
                 Page = page < 1 ? 1 : page,
                 CurrentUserId = ObjectId.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
                     ? id
                     : null
             };
 
-            model.TotalCount = (int)await Db.Users.CountDocumentsAsync(FilterDefinition<StaffUser>.Empty);
+            var filters = new List<FilterDefinition<StaffUser>>();
+
+            if (!string.IsNullOrEmpty(model.Search))
+            {
+                var rx = new BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(model.Search), "i");
+                filters.Add(Builders<StaffUser>.Filter.Or(
+                    Builders<StaffUser>.Filter.Regex(u => u.FullName, rx),
+                    Builders<StaffUser>.Filter.Regex(u => u.Email, rx)));
+            }
+
+            if (!string.IsNullOrEmpty(model.RoleFilter) && StaffRoles.All.Contains(model.RoleFilter))
+            {
+                filters.Add(Builders<StaffUser>.Filter.Eq(u => u.Role, model.RoleFilter));
+            }
+
+            if (!string.IsNullOrEmpty(model.StatusFilter) && (model.StatusFilter == "Active" || model.StatusFilter == "blocked"))
+            {
+                filters.Add(Builders<StaffUser>.Filter.Regex(u => u.Status,
+                    new BsonRegularExpression("^" + model.StatusFilter + "$", "i")));
+            }
+
+            var filter = filters.Count == 0 ? FilterDefinition<StaffUser>.Empty : Builders<StaffUser>.Filter.And(filters);
+
+            model.TotalCount = (int)await Db.Users.CountDocumentsAsync(filter);
 
             if (model.TotalPages > 0 && model.Page > model.TotalPages)
             {
@@ -39,11 +65,13 @@ namespace AutoBooks.Controllers.Admin
             }
 
             var users = await Db.Users
-                .Find(_ => true)
+                .Find(filter)
                 .SortBy(u => u.FullName)
                 .Skip((model.Page - 1) * model.PageSize)
                 .Limit(model.PageSize)
                 .ToListAsync();
+
+            var activeAdmins = await Db.Users.Find(u => u.Role == StaffRoles.Admin && u.Status == "Active").ToListAsync();
 
             model.Rows = users.Select(u => new StaffRowViewModel
             {
@@ -52,7 +80,8 @@ namespace AutoBooks.Controllers.Admin
                 Email = u.Email,
                 Role = u.Role,
                 Status = u.Status,
-                LastLoginAt = u.LastLoginAt
+                LastLoginAt = u.LastLoginAt,
+                IsLastAdmin = u.Role == StaffRoles.Admin && activeAdmins.Count <= 1 && activeAdmins.Any(a => a.Id == u.Id)
             }).ToList();
 
             if (TempData["TempPassword"] is string temp)

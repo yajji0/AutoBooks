@@ -2,6 +2,7 @@ using AutoBooks.Data;
 using AutoBooks.Models;
 using AutoBooks.Services;
 using AutoBooks.ViewModels.Admin;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -116,6 +117,12 @@ namespace AutoBooks.Controllers.Admin
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(ErrorReportCreateViewModel model)
         {
+            model.Title = BookFormValidator.Collapse(model.Title);
+            model.Description = (model.Description ?? string.Empty).Trim();
+            if (model.Title.Length < 3 || model.Title.Length > 120 || !model.Title.Any(char.IsLetterOrDigit))
+                ModelState.AddModelError(nameof(model.Title), "Title must be 3 to 120 characters with a letter or digit.");
+            if (model.Description.Length < 10 || model.Description.Length > 2000)
+                ModelState.AddModelError(nameof(model.Description), "Description must be 10 to 2000 characters.");
             if (!ModelState.IsValid)
             {
                 return View(model);
@@ -210,6 +217,44 @@ namespace AutoBooks.Controllers.Admin
                 details);
 
             TempData["ReportsMessage"] = "Report reopened.";
+
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = StaffRoles.Admin)]
+        public async Task<IActionResult> Remove(string id, string? returnUrl)
+        {
+            if (!ObjectId.TryParse(id, out var reportId))
+            {
+                return NotFound();
+            }
+
+            var report = await Db.ErrorReports.Find(r => r.Id == reportId).FirstOrDefaultAsync();
+
+            if (report is null)
+            {
+                return NotFound();
+            }
+
+            var title = report.Title;
+            var lastStatus = report.Status;
+
+            await Db.ErrorReports.DeleteOneAsync(r => r.Id == report.Id);
+
+            await WriteAuditAsync(
+                AuditActions.ReportRemoved,
+                AuditEntities.ErrorReport,
+                report.Id,
+                $"{title} (last status: {lastStatus})");
+
+            TempData["ReportsMessage"] = "Report removed.";
 
             if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
             {

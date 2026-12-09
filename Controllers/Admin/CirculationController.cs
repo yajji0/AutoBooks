@@ -133,6 +133,10 @@ namespace AutoBooks.Controllers.Admin
         public async Task<IActionResult> Checkout(CheckoutViewModel model)
         {
             model.StudentId = BorrowerIdentity.Normalize(model.StudentId);
+            if (!IsbnValidator.IsValid(model.Isbn))
+            {
+                ModelState.AddModelError(nameof(model.Isbn), IsbnValidator.InvalidMessage);
+            }
             model.Isbn = BookLookupService.NormalizeIsbn(model.Isbn);
 
             if (string.IsNullOrWhiteSpace(model.StudentId))
