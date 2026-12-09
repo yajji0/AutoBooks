@@ -6,6 +6,8 @@ public class AuditLogListViewModel
 {
     public string ActionFilter { get; set; } = string.Empty;
     public string EntityTypeFilter { get; set; } = string.Empty;
+    public List<string> Actions { get; set; } = new();
+    public List<string> Entities { get; set; } = new();
     public List<AuditRowViewModel> Logs { get; set; } = new();
 }
 

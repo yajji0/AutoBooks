@@ -15,7 +15,7 @@ public class BorrowerRowViewModel
     public string StudentId { get; set; } = string.Empty;
     public string Course { get; set; } = string.Empty;
     public string Contact { get; set; } = string.Empty;
-    public string Status { get; set; } = "active";
+    public string Status { get; set; } = "Active";
     public int ActiveLoans { get; set; }
     public int OverdueLoans { get; set; }
 }
@@ -27,7 +27,7 @@ public class BorrowerFormViewModel
     public string StudentId { get; set; } = string.Empty;
     public string Course { get; set; } = string.Empty;
     public string Contact { get; set; } = string.Empty;
-    public string Status { get; set; } = "active";
+    public string Status { get; set; } = "Active";
 }
 
 public class BorrowerDetailsViewModel
@@ -37,7 +37,7 @@ public class BorrowerDetailsViewModel
     public string StudentId { get; set; } = string.Empty;
     public string Course { get; set; } = string.Empty;
     public string Contact { get; set; } = string.Empty;
-    public string Status { get; set; } = "active";
+    public string Status { get; set; } = "Active";
     public int ActiveLoans { get; set; }
     public int OverdueLoans { get; set; }
     public List<BorrowerLoanRowViewModel> Loans { get; set; } = new();
