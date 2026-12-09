@@ -16,6 +16,7 @@ public static class AuditActions
     public const string PasswordReset = "password-reset";
     public const string ReportResolved = "report-resolved";
     public const string ReportReopened = "report-reopened";
+    public const string ReportRemoved = "report-removed";
 }
 
 public static class AuditEntities
