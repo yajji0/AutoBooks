@@ -3,6 +3,7 @@ using AutoBooks.Models;
 using AutoBooks.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Conventions;
 using MongoDB.Driver;
@@ -45,7 +46,7 @@ builder.Services
                 var db = context.HttpContext.RequestServices.GetRequiredService<MongoDBContext>();
                 var staff = await db.Users.Find(u => u.Id == staffId).FirstOrDefaultAsync();
 
-                if (staff is null || !string.Equals(staff.Status, "active", StringComparison.OrdinalIgnoreCase))
+                if (staff is null || !string.Equals(staff.Status, "Active", StringComparison.OrdinalIgnoreCase))
                 {
                     await RejectAsync(context);
                     return;
@@ -111,12 +112,76 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 app.UseAuthentication();
+
+// A staff member who was given a temporary password can only reach the
+// change-password page until they set a new one.
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity?.IsAuthenticated == true &&
+        context.User.HasClaim("must_change_password", "true"))
+    {
+        var path = context.Request.Path.Value ?? string.Empty;
+        var allowed = path.StartsWith("/Account/ChangePassword", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/Account/Logout", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/Account/Login", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/css", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/js", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/lib", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/media", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/favicon", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/AutoBooks.styles.css", StringComparison.OrdinalIgnoreCase);
+
+        if (!allowed)
+        {
+            context.Response.Redirect("/Account/ChangePassword");
+            return;
+        }
+    }
+
+    await next();
+});
+
 app.UseAuthorization();
 app.MapStaticAssets();
 app.MapControllerRoute(
     name: "Home Page",
     pattern: "{controller=Discover}/{action=Index}/{id?}")
     .WithStaticAssets();
+// Last-admin recovery for a forgotten password:
+//   dotnet run -- reset-admin-password <email>
+// Prints a new temporary password and forces a change at the next sign-in.
+if (args.Length >= 2 && string.Equals(args[0], "reset-admin-password", StringComparison.OrdinalIgnoreCase))
+{
+    var email = args[1].Trim().ToLowerInvariant();
+    var db = app.Services.GetRequiredService<MongoDBContext>();
+    var admin = await db.Users
+        .Find(u => u.Email == email && u.Role == StaffRoles.Admin)
+        .FirstOrDefaultAsync();
+
+    if (admin is null)
+    {
+        Console.WriteLine($"No admin account with email {email}.");
+    }
+    else
+    {
+        var hasher = new PasswordHasher<StaffUser>();
+        var password = TemporaryPassword.Create();
+        admin.PasswordHash = hasher.HashPassword(admin, password);
+
+        await db.Users.UpdateOneAsync(
+            u => u.Id == admin.Id,
+            Builders<StaffUser>.Update
+                .Set(u => u.PasswordHash, admin.PasswordHash)
+                .Set(u => u.MustChangePassword, true)
+                .Set(u => u.UpdatedAt, DateTime.UtcNow));
+
+        Console.WriteLine($"Temporary password for {admin.Email}: {password}");
+        Console.WriteLine("The account must change it at the next sign-in.");
+    }
+
+    return;
+}
+
 app.Run();
 
 static async Task RejectAsync(CookieValidatePrincipalContext context)
