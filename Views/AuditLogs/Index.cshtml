@@ -10,7 +10,7 @@
 <div class="space-y-6">
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Audit log</p>
-        <p>@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
     </div>
 
     <div>
@@ -71,7 +71,7 @@
                         foreach (var log in Model.Logs)
                         {
                             <tr>
-                                <td class="py-3.5 px-6 text-stone-500 whitespace-nowrap">@log.CreatedAt.ToLocalTime().ToString("MMM d, HH:mm")</td>
+                                <td class="py-3.5 px-6 text-stone-500 whitespace-nowrap">@PhilippineTime.FromUtc(log.CreatedAt).ToString("MMM d, HH:mm")</td>
                                 <td class="py-3.5 px-4 font-medium text-stone-900">@log.ActorName</td>
                                 <td class="py-3.5 px-4 text-stone-700">@log.Action.ToDisplayName()</td>
                                 <td class="py-3.5 px-4 text-stone-500">@log.EntityType.ToEntityDisplayName()</td>

@@ -30,7 +30,7 @@
             <div>
                 <h1 class="font-serif text-3xl font-normal text-stone-900 tracking-tight">@Model.Title</h1>
                 <p class="text-xs text-stone-500 mt-1">
-                    Reported by @Model.ReporterName on @Model.CreatedAt.ToLocalTime().ToString("MMM d, yyyy 'at' HH:mm")
+                    Reported by @Model.ReporterName on @PhilippineTime.FromUtc(Model.CreatedAt).ToString("MMM d, yyyy 'at' HH:mm")
                 </p>
             </div>
 
@@ -59,7 +59,7 @@
             </div>
             <div>
                 <dt class="font-bold tracking-wider uppercase text-stone-500 mb-1">Resolved</dt>
-                <dd class="text-stone-700">@(Model.ResolvedAt?.ToLocalTime().ToString("MMM d, yyyy HH:mm") ?? "—")</dd>
+                <dd class="text-stone-700">@(Model.ResolvedAt.HasValue ? PhilippineTime.FromUtc(Model.ResolvedAt.Value).ToString("MMM d, yyyy HH:mm") : "—")</dd>
             </div>
         </dl>
 

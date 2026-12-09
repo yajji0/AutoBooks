@@ -10,7 +10,7 @@
 <div class="space-y-6">
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Staff accounts</p>
-        <p>@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
     </div>
 
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -123,7 +123,7 @@
                                 </span>
                                 @if (row.LastLoginAt != default)
                                 {
-                                    <span class="block text-[10px] text-stone-400 mt-1">last in @row.LastLoginAt.ToLocalTime().ToString("MMM d, HH:mm")</span>
+                                    <span class="block text-[10px] text-stone-400 mt-1">last in @PhilippineTime.FromUtc(row.LastLoginAt).ToString("MMM d, HH:mm")</span>
                                 }
                             </td>
                             <td class="py-4 px-6">

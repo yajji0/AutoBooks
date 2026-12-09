@@ -10,7 +10,7 @@
 <div class="space-y-6">
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Error reports</p>
-        <p>@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
     </div>
 
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -81,7 +81,7 @@
                         foreach (var report in Model.Reports)
                         {
                             <tr>
-                                <td class="py-4 px-6 text-stone-500 whitespace-nowrap">@report.CreatedAt.ToLocalTime().ToString("MMM d, HH:mm")</td>
+                                <td class="py-4 px-6 text-stone-500 whitespace-nowrap">@PhilippineTime.FromUtc(report.CreatedAt).ToString("MMM d, HH:mm")</td>
                                 <td class="py-4 px-4 max-w-md">
                                     <a asp-controller="Reports" asp-action="Details" asp-route-id="@report.Id"
                                        class="font-semibold text-stone-900 hover:text-[#3F5C48] hover:underline">@report.Title</a>
@@ -102,7 +102,7 @@
                                             @(string.IsNullOrWhiteSpace(report.ResolvedBy) ? "Resolved" : $"by {report.ResolvedBy}")
                                             @if (report.ResolvedAt.HasValue)
                                             {
-                                                <span> · @report.ResolvedAt.Value.ToLocalTime().ToString("MMM d, yyyy HH:mm")</span>
+                                                <span> · @PhilippineTime.FromUtc(report.ResolvedAt.Value).ToString("MMM d, yyyy HH:mm")</span>
                                             }
                                         </p>
                                     }

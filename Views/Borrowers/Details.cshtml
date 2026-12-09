@@ -11,7 +11,7 @@
 <div class="space-y-6">
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Borrowers / History</p>
-        <p>@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
     </div>
 
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -87,9 +87,9 @@
                         {
                             <tr>
                                 <td class="py-3.5 px-6 font-semibold text-stone-900">@loan.BookTitle</td>
-                                <td class="py-3.5 px-4 text-stone-600">@loan.CheckedOutAt.ToLocalTime().ToString("MMM d, yyyy")</td>
-                                <td class="py-3.5 px-4 text-stone-600">@loan.DueAt.ToLocalTime().ToString("MMM d, yyyy")</td>
-                                <td class="py-3.5 px-4 text-stone-600">@(loan.ReturnedAt?.ToLocalTime().ToString("MMM d, yyyy") ?? "—")</td>
+                                <td class="py-3.5 px-4 text-stone-600">@PhilippineTime.FromUtc(loan.CheckedOutAt).ToString("MMM d, yyyy")</td>
+                                <td class="py-3.5 px-4 text-stone-600">@PhilippineTime.FromUtc(loan.DueAt).ToString("MMM d, yyyy")</td>
+                                <td class="py-3.5 px-4 text-stone-600">@(loan.ReturnedAt.HasValue ? PhilippineTime.FromUtc(loan.ReturnedAt.Value).ToString("MMM d, yyyy") : "—")</td>
                                 <td class="py-3.5 px-4">
                                     <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(loan.ReturnedAt != null ? "bg-stone-100 text-stone-600" : loan.DaysOverdue > 0 ? "bg-[#F9EDE6] text-[#B84A27]" : "bg-[#E7EFEA] text-[#3F5C48]")">
                                         @(loan.ReturnedAt != null ? "Returned" : loan.DaysOverdue > 0 ? "Overdue" : "Active")

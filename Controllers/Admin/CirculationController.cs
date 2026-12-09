@@ -322,7 +322,7 @@ namespace AutoBooks.Controllers.Admin
 
             await WriteAuditAsync(AuditActions.Checkout, AuditEntities.Loan, loan.Id, $"{book.Title} -> {borrower.FullName}");
 
-            TempData["CirculationMessage"] = $"\"{book.Title}\" checked out to {borrower.FullName}. Due {loan.DueAt.ToLocalTime():MMM d, yyyy}.";
+            TempData["CirculationMessage"] = $"\"{book.Title}\" checked out to {borrower.FullName}. Due {PhilippineTime.FromUtc(loan.DueAt):MMM d, yyyy}.";
 
             return RedirectToAction(nameof(Index));
         }
