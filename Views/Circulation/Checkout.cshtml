@@ -20,6 +20,41 @@
     <form method="post" asp-controller="Circulation" asp-action="Checkout" class="bg-white border border-stone-200/90 rounded-2xl p-6 space-y-4">
         <div asp-validation-summary="ModelOnly" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-xl px-4 py-2 empty:hidden"></div>
 
+        @if (!string.IsNullOrEmpty(Model.ExistingName))
+        {
+            <div class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] rounded-2xl p-4 space-y-3">
+                <p class="text-sm font-semibold">This student ID already exists.</p>
+                <div class="grid grid-cols-3 gap-x-3 gap-y-1 text-xs">
+                    <span></span>
+                    <span class="font-semibold">Saved</span>
+                    <span class="font-semibold">In this form</span>
+
+                    <span class="opacity-70">Name</span>
+                    <span>@Model.ExistingName</span>
+                    <span>@Model.FullName</span>
+
+                    <span class="opacity-70">Contact</span>
+                    <span>@(string.IsNullOrEmpty(Model.ExistingContact) ? "—" : Model.ExistingContact)</span>
+                    <span>@(string.IsNullOrEmpty(Model.Contact) ? "—" : Model.Contact)</span>
+
+                    <span class="opacity-70">Course</span>
+                    <span>@(string.IsNullOrEmpty(Model.ExistingCourse) ? "—" : Model.ExistingCourse)</span>
+                    <span>@(string.IsNullOrEmpty(Model.Course) ? "—" : Model.Course)</span>
+                </div>
+                <p class="text-xs">No second record was made. Choose what to do, then the book is checked out.</p>
+                <div class="flex flex-wrap items-center gap-3">
+                    <button type="submit" name="DuplicateChoice" value="keep"
+                            class="bg-[#3F5C48] text-white text-xs font-semibold px-4 py-2 rounded-xl hover:bg-[#334937] transition cursor-pointer">
+                        Keep existing
+                    </button>
+                    <button type="submit" name="DuplicateChoice" value="update"
+                            class="bg-white border border-[#E7CFC3] text-[#8C381E] text-xs font-semibold px-4 py-2 rounded-xl hover:bg-[#FDF6F2] transition cursor-pointer">
+                        Update the record
+                    </button>
+                </div>
+            </div>
+        }
+
         <div>
             <label asp-for="StudentId" class="block text-xs font-medium text-stone-800 mb-1.5">Student ID</label>
             <input asp-for="StudentId" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />

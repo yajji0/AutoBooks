@@ -75,7 +75,7 @@
                                 </td>
                                 <td class="py-4 px-4">
                                     <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(borrower.Status == "active" ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-[#F9EDE6] text-[#B84A27]")">
-                                        @borrower.Status
+                                        @borrower.Status.ToDisplayName()
                                     </span>
                                 </td>
                                 <td class="py-4 px-6">

@@ -13,7 +13,8 @@
     <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/login-bg.css" asp-append-version="true" />
-    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg?v=2" />
+    <link rel="icon" type="image/png" sizes="32x32" href="~/favicon-32.png?v=2" />
 </head>
 
 <body class="login-page bg-[#FAF8F5] text-stone-900 min-h-screen flex items-center justify-center px-4 py-10">
@@ -23,56 +24,79 @@
         <source src="/media/login-bg.mp4" type="video/mp4" />
     </video>
 
-    <div class="relative z-10 w-full max-w-md space-y-6">
+    <div class="relative z-10 w-full max-w-5xl flex flex-col items-center gap-8">
 
-        <div>
-            <a href="/Discover" aria-label="AutoBooks" title="AutoBooks" class="inline-block text-[#3F5C48]">
+        <section class="login-card border border-white/70 rounded-2xl p-6 space-y-4 shadow-xl shadow-stone-900/5 w-full max-w-xs">
+            <a href="/Discover" aria-label="AutoBooks" title="AutoBooks" class="flex justify-center text-[#3F5C48]">
                 @await Html.PartialAsync("_Logo")
             </a>
-        </div>
 
-        <div class="login-card border border-white/70 rounded-2xl p-7 space-y-5 shadow-xl shadow-stone-900/5">
             <div>
-                <h1 class="font-serif text-2xl text-stone-900">Sign in to manage the library</h1>
-                <p class="text-xs text-stone-500 mt-1">Only librarian and administrator accounts can enter.</p>
+                <h1 class="font-serif text-xl text-stone-900 text-center">Sign in to manage the library</h1>
+                <p class="text-[11px] text-stone-500 mt-1 text-center">Only librarian and administrator accounts can enter.</p>
             </div>
 
             <form method="post" asp-controller="Account" asp-action="Login" class="space-y-4">
+                @Html.AntiForgeryToken()
                 <input type="hidden" asp-for="ReturnUrl" />
 
-                <div asp-validation-summary="ModelOnly" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-xs rounded-xl px-4 py-2.5 empty:hidden"></div>
+                <div asp-validation-summary="ModelOnly" role="alert" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-xs rounded-xl px-4 py-2.5 empty:hidden"></div>
 
                 <div>
                     <label asp-for="Email" class="block text-xs font-medium text-stone-800 mb-1.5">Staff email</label>
-                    <input asp-for="Email" type="email" autocomplete="username" placeholder="you@library.ph"
+                    <input asp-for="Email" type="email" autocomplete="username" autofocus placeholder="you@library.ph"
                            class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                     <span asp-validation-for="Email" class="block text-[11px] text-[#B84A27] mt-1"></span>
                 </div>
 
                 <div>
                     <label asp-for="Password" class="block text-xs font-medium text-stone-800 mb-1.5">Password</label>
-                    <input asp-for="Password" type="password" autocomplete="current-password"
-                           class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                    <div class="password-field">
+                        <input asp-for="Password" type="password" autocomplete="current-password"
+                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 pr-11 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                        <button type="button" class="password-toggle" data-password-toggle="Password"
+                                aria-label="Show password" aria-pressed="false">
+                            <svg class="icon-eye" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                            </svg>
+                            <svg class="icon-eye-off" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                            </svg>
+                        </button>
+                    </div>
                     <span asp-validation-for="Password" class="block text-[11px] text-[#B84A27] mt-1"></span>
                 </div>
 
-                <label class="flex items-center gap-2 text-xs text-stone-600 cursor-pointer">
-                    <input asp-for="RememberMe" type="checkbox" class="rounded border-stone-300 text-[#3F5C48] focus:ring-[#3F5C48]" />
-                    <span>Keep me signed in on this workstation</span>
-                </label>
+                <div class="flex items-center justify-between gap-2">
+                    <label class="flex items-center gap-1.5 text-[11px] text-stone-600 cursor-pointer">
+                        <input asp-for="RememberMe" type="checkbox" class="rounded border-stone-300 text-[#3F5C48] focus:ring-[#3F5C48]" />
+                        <span>Keep me signed in</span>
+                    </label>
+
+                    <a asp-controller="Account" asp-action="ForgotPassword" class="text-[11px] font-medium text-[#3F5C48] hover:underline">
+                        Forgot password?
+                    </a>
+                </div>
 
                 <button type="submit"
                         class="w-full bg-[#3F5C48] text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">
                     Sign in
                 </button>
             </form>
-        </div>
+        </section>
 
-        <p class="text-center text-[11px] text-stone-500">
-            Borrowers do not need an account. Ask a librarian at the counter instead.
-            <a href="/Discover" class="underline hover:text-[#3F5C48]">Browse the catalogue</a>.
-        </p>
+        <section class="login-copy text-center text-white">
+            <a href="/Discover" class="login-cta">
+                Browse the catalogue
+            </a>
+
+            <p class="login-cta-note">
+                Borrowers do not need an account. Ask a librarian at the counter.
+            </p>
+        </section>
     </div>
 
+    <script src="~/js/site.js" asp-append-version="true"></script>
 </body>
 </html>

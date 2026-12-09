@@ -113,7 +113,7 @@
                                 </td>
                                 <td class="py-4 px-4">
                                     <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(row.Status == "Available" ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-stone-100 text-stone-600")">
-                                        @row.Status
+                                        @row.Status.ToDisplayName()
                                     </span>
                                 </td>
                                 <td class="py-4 px-6">

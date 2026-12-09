@@ -80,10 +80,10 @@
                                     }
                                     <p class="text-[11px] text-stone-400 mt-0.5">by @report.ReporterName</p>
                                 </td>
-                                <td class="py-3.5 px-4 text-stone-700 capitalize">@report.Severity</td>
+                                <td class="py-3.5 px-4 text-stone-700">@report.Severity.ToDisplayName()</td>
                                 <td class="py-3.5 px-4">
                                     <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(report.Status == "resolved" ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-[#F9EDE6] text-[#B84A27]")">
-                                        @report.Status
+                                        @report.Status.ToDisplayName()
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-6">

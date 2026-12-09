@@ -43,7 +43,11 @@
     {
         <div class="bg-white border border-stone-200/90 rounded-2xl px-6 py-4 space-y-1">
             <p class="text-sm font-semibold text-stone-900">Temporary password for @Model.TempPasswordEmail</p>
-            <p class="font-mono text-base text-[#3F5C48]">@Model.TempPassword</p>
+            <div class="flex items-center gap-3">
+                <p class="font-mono text-base text-[#3F5C48]">@Model.TempPassword</p>
+                <button type="button" data-copy="@Model.TempPassword"
+                        class="text-[11px] font-semibold text-[#3F5C48] hover:underline cursor-pointer">Copy</button>
+            </div>
             <p class="text-xs text-stone-500">Shown once. Give it to the staff member and ask them to change it after signing in.</p>
         </div>
     }
@@ -78,7 +82,7 @@
                             <td class="py-4 px-4">
                                 @if (isSelf)
                                 {
-                                    <span class="font-medium text-stone-700">@row.Role</span>
+                                    <span class="font-medium text-stone-700">@row.Role.ToDisplayName()</span>
                                 }
                                 else
                                 {
@@ -87,8 +91,8 @@
                                         <input type="hidden" name="id" value="@row.Id" />
                                         <select name="role"
                                                 class="bg-white border border-stone-200 rounded-lg px-2.5 py-1.5 text-xs text-stone-700 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
-                                            <option value="@StaffRoles.Librarian" selected="@(row.Role == StaffRoles.Librarian)">librarian</option>
-                                            <option value="@StaffRoles.Admin" selected="@(row.Role == StaffRoles.Admin)">admin</option>
+                                            <option value="@StaffRoles.Librarian" selected="@(row.Role == StaffRoles.Librarian)">Librarian</option>
+                                            <option value="@StaffRoles.Admin" selected="@(row.Role == StaffRoles.Admin)">Admin</option>
                                         </select>
                                         <button type="submit" class="text-[11px] font-semibold text-[#3F5C48] hover:underline cursor-pointer">Save</button>
                                     </form>
@@ -96,7 +100,7 @@
                             </td>
                             <td class="py-4 px-4">
                                 <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(row.IsActive ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-[#F9EDE6] text-[#B84A27]")">
-                                    @(row.IsActive ? "active" : "blocked")
+                                    @(row.IsActive ? "Active" : "Blocked")
                                 </span>
                                 @if (row.LastLoginAt != default)
                                 {
@@ -110,15 +114,25 @@
                                 }
                                 else
                                 {
-                                    <form method="post" asp-controller="Staff" asp-action="SetStatus">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@row.Id" />
-                                        <input type="hidden" name="status" value="@(row.IsActive ? "blocked" : "active")" />
-                                        <button type="submit"
-                                                class="text-[11px] font-semibold @(row.IsActive ? "text-[#B84A27]" : "text-[#3F5C48]") hover:underline cursor-pointer">
-                                            @(row.IsActive ? "Block" : "Activate")
-                                        </button>
-                                    </form>
+                                    <div class="flex items-center gap-3">
+                                        <form method="post" asp-controller="Staff" asp-action="ResetPassword">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@row.Id" />
+                                            <button type="submit" class="text-[11px] font-semibold text-stone-600 hover:underline cursor-pointer">
+                                                Reset password
+                                            </button>
+                                        </form>
+
+                                        <form method="post" asp-controller="Staff" asp-action="SetStatus">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@row.Id" />
+                                            <input type="hidden" name="status" value="@(row.IsActive ? "blocked" : "Active")" />
+                                            <button type="submit"
+                                                    class="text-[11px] font-semibold @(row.IsActive ? "text-[#B84A27]" : "text-[#3F5C48]") hover:underline cursor-pointer">
+                                                @(row.IsActive ? "Block" : "Activate")
+                                            </button>
+                                        </form>
+                                    </div>
                                 }
                             </td>
                         </tr>

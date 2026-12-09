@@ -37,7 +37,7 @@
     <form method="post" asp-controller="Inventory" asp-action="Add" class="space-y-6">
         <input asp-for="Publisher" type="hidden" />
         <input asp-for="Description" type="hidden" />
-        <div asp-validation-summary="ModelOnly" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-6 py-3 empty:hidden"></div>
+        <div asp-validation-summary="All" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-6 py-3 empty:hidden"></div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <section class="lg:col-span-8 bg-white border border-stone-200/90 rounded-2xl p-6 space-y-5">

@@ -3,7 +3,10 @@
     ViewData["Title"] = "Discover";
 }
 
-<section class="bg-[#F0EEDF] border border-stone-200/80 rounded-2xl p-8 mb-8">
+<section class="dither-hero border border-stone-200/80 rounded-2xl p-8 mb-8">
+    <canvas class="dither-canvas" data-dither aria-hidden="true"></canvas>
+
+    <div class="dither-content">
     <p class="text-[11px] font-bold tracking-wider uppercase text-[#3F5C48] mb-2">The AutoBooks catalogue</p>
     <h1 class="font-serif text-4xl text-stone-900 tracking-tight mb-2">Find your next book</h1>
     <p class="text-sm text-stone-600 mb-6">Browse what is on our shelves. Ask at the counter to borrow a copy.</p>
@@ -27,6 +30,7 @@
             Search
         </button>
     </form>
+    </div>
 </section>
 
 <div class="grid grid-cols-1 lg:grid-cols-[16rem_1fr] gap-8 items-start">
@@ -214,3 +218,5 @@
         }
     </div>
 </div>
+
+<script src="~/js/dither-bg.js" asp-append-version="true"></script>

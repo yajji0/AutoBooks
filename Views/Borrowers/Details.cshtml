@@ -1,7 +1,9 @@
 @using AutoBooks.ViewModels.Borrowers
 @model BorrowerDetailsViewModel
 
-@{
+    @using AutoBooks.Services
+    @{
+
     Layout = "_LibrarianLayout";
     ViewData["Title"] = "Borrower history";
 }
@@ -50,7 +52,7 @@
         </div>
         <div class="bg-white border border-stone-200/90 rounded-2xl p-5">
             <p class="text-xs font-medium text-stone-500">Status</p>
-            <p class="font-serif text-3xl text-stone-900 mt-2 capitalize">@Model.Status</p>
+            <p class="font-serif text-3xl text-stone-900 mt-2">@Model.Status.ToDisplayName()</p>
         </div>
     </div>
 
@@ -90,7 +92,7 @@
                                 <td class="py-3.5 px-4 text-stone-600">@(loan.ReturnedAt?.ToLocalTime().ToString("MMM d, yyyy") ?? "—")</td>
                                 <td class="py-3.5 px-4">
                                     <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(loan.ReturnedAt != null ? "bg-stone-100 text-stone-600" : loan.DaysOverdue > 0 ? "bg-[#F9EDE6] text-[#B84A27]" : "bg-[#E7EFEA] text-[#3F5C48]")">
-                                        @(loan.ReturnedAt != null ? "returned" : loan.DaysOverdue > 0 ? "overdue" : "active")
+                                        @(loan.ReturnedAt != null ? "Returned" : loan.DaysOverdue > 0 ? "Overdue" : "Active")
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-6 text-stone-700">@(loan.FineAmount is > 0 ? loan.FineAmount.Value.ToString("0.00") : "—")</td>

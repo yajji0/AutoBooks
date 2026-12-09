@@ -24,7 +24,7 @@
             </div>
 
             <span class="inline-block shrink-0 text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(Model.Status == "resolved" ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-[#F9EDE6] text-[#B84A27]")">
-                @Model.Status
+                @Model.Status.ToDisplayName()
             </span>
         </div>
 
@@ -36,11 +36,11 @@
         <dl class="mt-5 pt-5 border-t border-stone-200/80 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div>
                 <dt class="font-bold tracking-wider uppercase text-stone-500 mb-1">Severity</dt>
-                <dd class="text-stone-700 capitalize">@Model.Severity</dd>
+                <dd class="text-stone-700">@Model.Severity.ToDisplayName()</dd>
             </div>
             <div>
                 <dt class="font-bold tracking-wider uppercase text-stone-500 mb-1">Status</dt>
-                <dd class="text-stone-700 capitalize">@Model.Status</dd>
+                <dd class="text-stone-700">@Model.Status.ToDisplayName()</dd>
             </div>
             <div>
                 <dt class="font-bold tracking-wider uppercase text-stone-500 mb-1">Resolved</dt>

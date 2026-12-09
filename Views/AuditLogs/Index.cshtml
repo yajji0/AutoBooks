@@ -1,4 +1,5 @@
 @using AutoBooks.ViewModels.Admin
+@using AutoBooks.Services
 @model AuditLogListViewModel
 
 @{
@@ -18,11 +19,32 @@
     </div>
 
     <form method="get" asp-controller="AuditLogs" asp-action="Index" class="flex flex-col sm:flex-row gap-3">
-        <input name="actionFilter" value="@Model.ActionFilter" placeholder="Filter by action"
-               class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#3F5C48]" />
-        <input name="entityFilter" value="@Model.EntityTypeFilter" placeholder="Filter by entity"
-               class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#3F5C48]" />
-        <button type="submit" class="bg-[#1B4332] text-white text-xs font-semibold px-6 py-2.5 rounded-xl hover:bg-[#143326] transition cursor-pointer">Filter</button>
+        <select name="actionFilter" onchange="this.form.submit()" aria-label="Filter by action"
+                class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-700 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+            <option value="">All actions</option>
+            @foreach (var action in Model.Actions)
+            {
+                <option value="@action" selected="@(action == Model.ActionFilter)">@action.ToDisplayName()</option>
+            }
+        </select>
+
+        <select name="entityFilter" onchange="this.form.submit()" aria-label="Filter by entity"
+                class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-700 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+            <option value="">All entities</option>
+            @foreach (var entity in Model.Entities)
+            {
+                <option value="@entity" selected="@(entity == Model.EntityTypeFilter)">@entity.ToEntityDisplayName()</option>
+            }
+        </select>
+
+        <noscript>
+            <button type="submit" class="bg-[#1B4332] text-white text-xs font-semibold px-6 py-2.5 rounded-xl hover:bg-[#143326] transition cursor-pointer">Filter</button>
+        </noscript>
+
+        <a asp-controller="AuditLogs" asp-action="Index"
+           class="inline-flex items-center justify-center bg-white border border-stone-200 text-stone-700 text-xs font-semibold px-5 py-2.5 rounded-xl hover:bg-stone-50 transition">
+            Reset
+        </a>
     </form>
 
     <section class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
@@ -51,8 +73,8 @@
                             <tr>
                                 <td class="py-3.5 px-6 text-stone-500 whitespace-nowrap">@log.CreatedAt.ToLocalTime().ToString("MMM d, HH:mm")</td>
                                 <td class="py-3.5 px-4 font-medium text-stone-900">@log.ActorName</td>
-                                <td class="py-3.5 px-4 text-stone-700">@log.Action</td>
-                                <td class="py-3.5 px-4 text-stone-500">@log.EntityType</td>
+                                <td class="py-3.5 px-4 text-stone-700">@log.Action.ToDisplayName()</td>
+                                <td class="py-3.5 px-4 text-stone-500">@log.EntityType.ToEntityDisplayName()</td>
                                 <td class="py-3.5 px-6 text-stone-600">@log.Details</td>
                             </tr>
                         }
