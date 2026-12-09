@@ -94,6 +94,25 @@ namespace AutoBooks.Controllers.Admin
             model.Contact = (model.Contact ?? string.Empty).Trim();
             model.StudentId = BorrowerIdentity.Normalize(model.StudentId);
 
+            model.FullName = BookFormValidator.Collapse(model.FullName);
+            model.Course = BookFormValidator.Collapse(model.Course);
+            model.Contact = (model.Contact ?? string.Empty).Trim();
+            if (model.FullName.Length < 2 || model.FullName.Length > 100 || !model.FullName.Any(char.IsLetterOrDigit))
+            {
+                ModelState.AddModelError(nameof(model.FullName), "Name must be 2 to 100 characters with a letter or digit.");
+            }
+            if (model.StudentId.Length < 3 || model.StudentId.Length > 20 || !Regex.IsMatch(model.StudentId, @"^[A-Za-z0-9\-]+$"))
+            {
+                ModelState.AddModelError(nameof(model.StudentId), "Student ID must be 3 to 20 letters, numbers, or dashes.");
+            }
+            if (!string.IsNullOrWhiteSpace(model.Contact))
+            {
+                var c = model.Contact;
+                var okContact = (c.Length >= 7 && c.Length <= 20) || (c.Contains('@') && System.Net.Mail.MailAddress.TryCreate(c, out _));
+                if (!okContact) ModelState.AddModelError(nameof(model.Contact), "Contact must be 7 to 20 characters or a valid email.");
+            }
+            if (model.Course.Length > 100) ModelState.AddModelError(nameof(model.Course), "Course must be at most 100 characters.");
+
             if (string.IsNullOrWhiteSpace(model.StudentId))
             {
                 ModelState.AddModelError(nameof(model.StudentId), "A student ID is required.");
@@ -220,6 +239,27 @@ namespace AutoBooks.Controllers.Admin
 
             model.FullName = (model.FullName ?? string.Empty).Trim();
             model.StudentId = BorrowerIdentity.Normalize(model.StudentId);
+
+            // Trim and collapse spaces; reject symbol-only names and bad contact.
+            model.FullName = BookFormValidator.Collapse(model.FullName);
+            model.Course = BookFormValidator.Collapse(model.Course);
+            model.Contact = (model.Contact ?? string.Empty).Trim();
+            if (model.FullName.Length < 2 || model.FullName.Length > 100 || !model.FullName.Any(char.IsLetterOrDigit))
+            {
+                ModelState.AddModelError(nameof(model.FullName), "Name must be 2 to 100 characters with a letter or digit.");
+            }
+            if (model.StudentId.Length < 3 || model.StudentId.Length > 20 || !Regex.IsMatch(model.StudentId, @"^[A-Za-z0-9\-]+$"))
+            {
+                ModelState.AddModelError(nameof(model.StudentId), "Student ID must be 3 to 20 letters, numbers, or dashes.");
+            }
+            if (!string.IsNullOrWhiteSpace(model.Contact))
+            {
+                var c = model.Contact;
+                var okContact = (c.Length >= 7 && c.Length <= 20) || (c.Contains('@') && System.Net.Mail.MailAddress.TryCreate(c, out _));
+                if (!okContact) ModelState.AddModelError(nameof(model.Contact), "Contact must be 7 to 20 characters or a valid email.");
+            }
+            if (model.Course.Length > 100) ModelState.AddModelError(nameof(model.Course), "Course must be at most 100 characters.");
+
 
             if (string.IsNullOrWhiteSpace(model.StudentId))
             {
