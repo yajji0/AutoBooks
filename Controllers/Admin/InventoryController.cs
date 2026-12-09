@@ -155,8 +155,8 @@ namespace AutoBooks.Controllers.Admin
             await _inventory.AddCopiesAsync(book.Id, model.CopiesReceived, model.ShelfLocation);
 
             await WriteAuditAsync(
-                "add",
-                "book",
+                AuditActions.Add,
+                AuditEntities.Book,
                 book.Id,
                 existing
                     ? $"{model.CopiesReceived} copies added to existing book \"{book.Title}\""
@@ -279,8 +279,8 @@ namespace AutoBooks.Controllers.Admin
             }
 
             await WriteAuditAsync(
-                "update",
-                "inventory",
+                AuditActions.Update,
+                AuditEntities.Inventory,
                 inventory.Id,
                 $"\"{model.Title}\" stock set to {model.TotalCopies}");
 
@@ -361,8 +361,8 @@ namespace AutoBooks.Controllers.Admin
             await Db.Books.DeleteOneAsync(b => b.Id == book.Id);
 
             await WriteAuditAsync(
-                "delete",
-                "book",
+                AuditActions.Delete,
+                AuditEntities.Book,
                 book.Id,
                 $"\"{book.Title}\" removed with {inventory.TotalCopies} copies");
 

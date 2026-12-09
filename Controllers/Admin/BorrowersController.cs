@@ -87,7 +87,7 @@ namespace AutoBooks.Controllers.Admin
                 StudentId = model.StudentId,
                 Course = (model.Course ?? string.Empty).Trim(),
                 Contact = (model.Contact ?? string.Empty).Trim(),
-                Status = string.IsNullOrWhiteSpace(model.Status) ? "active" : model.Status,
+                Status = string.IsNullOrWhiteSpace(model.Status) ? "Active" : model.Status,
                 CreatedAt = DateTime.UtcNow
             });
 
@@ -161,7 +161,7 @@ namespace AutoBooks.Controllers.Admin
                 .Set(b => b.StudentId, model.StudentId)
                 .Set(b => b.Course, (model.Course ?? string.Empty).Trim())
                 .Set(b => b.Contact, (model.Contact ?? string.Empty).Trim())
-                .Set(b => b.Status, string.IsNullOrWhiteSpace(model.Status) ? "active" : model.Status));
+                .Set(b => b.Status, string.IsNullOrWhiteSpace(model.Status) ? "Active" : model.Status));
 
             TempData["BorrowerMessage"] = "Borrower updated.";
 

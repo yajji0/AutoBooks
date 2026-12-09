@@ -113,7 +113,7 @@ namespace AutoBooks.Controllers.Admin
                     StudentId = model.StudentId,
                     Course = (model.Course ?? string.Empty).Trim(),
                     Contact = (model.Contact ?? string.Empty).Trim(),
-                    Status = "active",
+                    Status = "Active",
                     CreatedAt = now
                 };
 
@@ -147,7 +147,7 @@ namespace AutoBooks.Controllers.Admin
                 return View(model);
             }
 
-            if (!string.Equals(borrower.Status, "active", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(borrower.Status, "Active", StringComparison.OrdinalIgnoreCase))
             {
                 ModelState.AddModelError(string.Empty, "This borrower is blocked. Set their status back to active in Borrowers first.");
                 return View(model);
@@ -193,12 +193,12 @@ namespace AutoBooks.Controllers.Admin
                 BookId = book.Id,
                 CheckedOutAt = now,
                 DueAt = now.AddDays(policy.LoanPeriodDays),
-                Status = "active",
+                Status = "Active",
                 CheckedOutByStaff = StaffName
             };
 
             await Db.Loans.InsertOneAsync(loan);
-            await WriteAuditAsync("checkout", "loan", loan.Id, $"{book.Title} -> {borrower.FullName}");
+            await WriteAuditAsync(AuditActions.Checkout, AuditEntities.Loan, loan.Id, $"{book.Title} -> {borrower.FullName}");
 
             TempData["CirculationMessage"] = $"\"{book.Title}\" checked out to {borrower.FullName}. Due {loan.DueAt.ToLocalTime():MMM d, yyyy}.";
 
@@ -251,7 +251,7 @@ namespace AutoBooks.Controllers.Admin
                 .Set(l => l.ReturnedByStaff, StaffName));
 
             var book = await Db.Books.Find(b => b.Id == loan.BookId).FirstOrDefaultAsync();
-            await WriteAuditAsync("return", "loan", loan.Id, $"{book?.Title ?? "Book"} returned{(fine > 0 ? $", fine {fine:0.00}" : string.Empty)}");
+            await WriteAuditAsync(AuditActions.Return, AuditEntities.Loan, loan.Id, $"{book?.Title ?? "Book"} returned{(fine > 0 ? $", fine {fine:0.00}" : string.Empty)}");
 
             TempData["CirculationMessage"] = fine > 0
                 ? $"Returned. Fine: {policy.Currency} {fine:0.00}."

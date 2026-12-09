@@ -79,14 +79,14 @@ namespace AutoBooks.Controllers.Admin
             }
 
             var now = DateTime.UtcNow;
-            var password = "Temp-" + Guid.NewGuid().ToString("N")[..8];
+            var password = TemporaryPassword.Create();
 
             var staff = new StaffUser
             {
                 FullName = model.FullName.Trim(),
                 Email = email,
                 Role = model.Role,
-                Status = "active",
+                Status = "Active",
                 CreatedAt = now,
                 UpdatedAt = now
             };
@@ -96,14 +96,60 @@ namespace AutoBooks.Controllers.Admin
             await Db.Users.InsertOneAsync(staff);
 
             await WriteAuditAsync(
-                "create-staff",
-                "user",
+                AuditActions.CreateStaff,
+                AuditEntities.User,
                 staff.Id,
                 $"Created {staff.Email} as {staff.Role}");
 
             TempData["TempPassword"] = password;
             TempData["TempPasswordEmail"] = staff.Email;
             TempData["StaffMessage"] = $"Account created for {staff.Email}.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Gives a staff member a new temporary password. They must change it at the next sign-in.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetPassword(string id)
+        {
+            if (!ObjectId.TryParse(id, out var staffId))
+            {
+                return BadRequest();
+            }
+
+            var staff = await Db.Users.Find(u => u.Id == staffId).FirstOrDefaultAsync();
+
+            if (staff is null)
+            {
+                return NotFound();
+            }
+
+            if (IsCurrentUser(staffId))
+            {
+                TempData["StaffError"] = "Use Change password for your own account.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var password = TemporaryPassword.Create();
+            staff.PasswordHash = Hasher.HashPassword(staff, password);
+
+            await Db.Users.UpdateOneAsync(
+                u => u.Id == staffId,
+                Builders<StaffUser>.Update
+                    .Set(u => u.PasswordHash, staff.PasswordHash)
+                    .Set(u => u.MustChangePassword, true)
+                    .Set(u => u.UpdatedAt, DateTime.UtcNow));
+
+            await WriteAuditAsync(
+                AuditActions.PasswordReset,
+                AuditEntities.User,
+                staffId,
+                $"Reset password for {staff.FullName}");
+
+            TempData["TempPassword"] = password;
+            TempData["TempPasswordEmail"] = staff.Email;
+            TempData["StaffMessage"] = $"Password reset for {staff.Email}. They must change it at the next sign-in.";
 
             return RedirectToAction(nameof(Index));
         }
@@ -148,8 +194,8 @@ namespace AutoBooks.Controllers.Admin
                     .Set(u => u.UpdatedAt, DateTime.UtcNow));
 
             await WriteAuditAsync(
-                "update-role",
-                "user",
+                AuditActions.UpdateRole,
+                AuditEntities.User,
                 staffId,
                 $"{staff.Email}: {staff.Role} -> {role}");
 
@@ -162,7 +208,7 @@ namespace AutoBooks.Controllers.Admin
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SetStatus(string id, string status)
         {
-            if (!ObjectId.TryParse(id, out var staffId) || (status != "active" && status != "blocked"))
+            if (!ObjectId.TryParse(id, out var staffId) || (status != "Active" && status != "blocked"))
             {
                 return BadRequest();
             }
@@ -193,8 +239,8 @@ namespace AutoBooks.Controllers.Admin
                     .Set(u => u.UpdatedAt, DateTime.UtcNow));
 
             await WriteAuditAsync(
-                "update-status",
-                "user",
+                AuditActions.UpdateStatus,
+                AuditEntities.User,
                 staffId,
                 $"{staff.Email}: {status}");
 
@@ -213,7 +259,7 @@ namespace AutoBooks.Controllers.Admin
         private async Task<bool> IsLastActiveAdminAsync(ObjectId staffId)
         {
             var admins = await Db.Users
-                .Find(u => u.Role == StaffRoles.Admin && u.Status == "active")
+                .Find(u => u.Role == StaffRoles.Admin && u.Status == "Active")
                 .ToListAsync();
 
             return admins.Count <= 1 && admins.Any(a => a.Id == staffId);
