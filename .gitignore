@@ -18,3 +18,5 @@ appsettings.Development.json
 Thumbs.db
 .DS_Store
 
+.vercel
+.env*
