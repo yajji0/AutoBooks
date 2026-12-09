@@ -14,9 +14,8 @@ node_modules/
 secrets.json
 appsettings.Development.json
 *.local.json
+.vercel
 .vercel/
 Thumbs.db
 .DS_Store
 
-.vercel
-.env*
