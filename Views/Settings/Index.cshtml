@@ -17,13 +17,9 @@
         <p class="text-sm text-stone-600 mt-1.5">Library details and the borrowing policy applied to every borrower.</p>
     </div>
 
-    @if (TempData["SettingsMessage"] is string message)
-    {
-        <div class="bg-[#E7EFEA] border border-[#D4E2D6] text-[#3F5C48] text-sm rounded-2xl px-6 py-3">@message</div>
-    }
-
+    
     <form method="post" asp-controller="Settings" asp-action="Index" class="space-y-6">
-        <div asp-validation-summary="ModelOnly" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-6 py-3 empty:hidden"></div>
+        @await Html.PartialAsync("_Alerts")
 
         <section class="bg-white border border-stone-200/90 rounded-2xl p-6 space-y-4">
             <h2 class="font-serif text-2xl text-stone-900">Library</h2>

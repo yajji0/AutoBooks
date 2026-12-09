@@ -23,6 +23,7 @@ namespace AutoBooks.Services
         public string CoverImageUrl { get; set; } = string.Empty;
         public string Language { get; set; } = string.Empty;
         public string Genre { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
 
         public Dictionary<string, string> Sources { get; set; } = new();
         public List<string> Missing { get; set; } = new();
@@ -54,20 +55,12 @@ namespace AutoBooks.Services
 
         public static string NormalizeIsbn(string? isbn)
         {
-            if (string.IsNullOrWhiteSpace(isbn))
+            var cleaned = IsbnValidator.Clean(isbn);
+            if (cleaned.Length == 10 && IsbnValidator.IsValid(cleaned))
             {
-                return string.Empty;
+                return ToIsbn13(cleaned);
             }
-
-            var digits = new string(isbn.Where(c => char.IsDigit(c) || c == 'X' || c == 'x').ToArray())
-                .ToUpperInvariant();
-
-            if (digits.Length == 10)
-            {
-                return ToIsbn13(digits);
-            }
-
-            return digits.Length == 13 ? digits : string.Empty;
+            return cleaned.Length == 13 && IsbnValidator.IsValid(cleaned) ? cleaned : string.Empty;
         }
 
         public static string ToIsbn13(string isbn10)
@@ -132,6 +125,7 @@ namespace AutoBooks.Services
                 result.Description = cached.Description;
                 result.Language = cached.Language;
                 result.Genre = cached.Genre;
+                result.Category = string.Join(", ", cached.Categories ?? new List<string>());
                 result.CoverImageUrl = string.IsNullOrWhiteSpace(cached.CoverUrl) ? string.Empty : cached.CoverUrl;
 
                 foreach (var field in Fields)
@@ -140,6 +134,11 @@ namespace AutoBooks.Services
                     {
                         result.Sources[field] = "cache";
                     }
+                }
+
+                if (!string.IsNullOrWhiteSpace(result.Category))
+                {
+                    result.Sources["category"] = "cache";
                 }
 
                 result.Found = !string.IsNullOrWhiteSpace(cached.Title);
@@ -212,6 +211,7 @@ namespace AutoBooks.Services
                 "cover" => !string.IsNullOrWhiteSpace(result.CoverImageUrl),
                 "language" => !string.IsNullOrWhiteSpace(result.Language),
                 "genre" => !string.IsNullOrWhiteSpace(result.Genre),
+                "category" => !string.IsNullOrWhiteSpace(result.Category),
                 _ => false
             };
         }
@@ -271,6 +271,12 @@ namespace AutoBooks.Services
             {
                 target.Genre = source.Genre;
                 target.Sources["genre"] = sourceName;
+            }
+
+            if (string.IsNullOrWhiteSpace(target.Category) && !string.IsNullOrWhiteSpace(source.Category))
+            {
+                target.Category = source.Category;
+                target.Sources["category"] = sourceName;
             }
         }
 
@@ -332,11 +338,15 @@ namespace AutoBooks.Services
 
                 if (book.TryGetProperty("subjects", out var subjects) && subjects.ValueKind == JsonValueKind.Array)
                 {
-                    result.Genre = subjects.EnumerateArray()
+                    var subjectList = subjects.EnumerateArray()
                         .Select(x => ReadString(x, "name"))
-                        .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)
+                        .Where(name => !string.IsNullOrWhiteSpace(name)
                             && !name.Contains(':')
-                            && !name.StartsWith("series", StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+                            && !name.StartsWith("series", StringComparison.OrdinalIgnoreCase))
+                        .Select(name => name.Trim())
+                        .ToList();
+                    result.Genre = subjectList.FirstOrDefault() ?? string.Empty;
+                    result.Category = string.Join(", ", subjectList);
                 }
 
                 result.CoverImageUrl = await OpenLibraryCoverAsync(isbn13) ?? string.Empty;
@@ -419,9 +429,12 @@ namespace AutoBooks.Services
 
                 if (info.TryGetProperty("categories", out var categories) && categories.ValueKind == JsonValueKind.Array)
                 {
-                    result.Genre = categories.EnumerateArray()
-                        .Select(c => c.GetString() ?? string.Empty)
-                        .FirstOrDefault(c => !string.IsNullOrWhiteSpace(c)) ?? string.Empty;
+                    var categoryList = categories.EnumerateArray()
+                        .Select(c => (c.GetString() ?? string.Empty).Trim())
+                        .Where(c => c.Length > 0)
+                        .ToList();
+                    result.Genre = categoryList.FirstOrDefault() ?? string.Empty;
+                    result.Category = string.Join(", ", categoryList);
                 }
 
                 if (info.TryGetProperty("imageLinks", out var links))

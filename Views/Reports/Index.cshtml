@@ -34,7 +34,7 @@
                 <form method="post" asp-controller="Reports" asp-action="Reopen" asp-route-id="@undoId" class="inline">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="returnUrl" value="@returnUrl" />
-                    <button type="submit" class="underline font-semibold hover:text-[#2E4436] cursor-pointer">Undo</button>
+                    <button type="submit" data-confirm-title="Reopen this report?" data-confirm-text="It will go back to Open and the resolution notes will be cleared." data-confirm-label="Reopen" class="underline font-semibold hover:text-[#2E4436] cursor-pointer">Undo</button>
                 </form>
             }
         </div>
@@ -66,7 +66,7 @@
                         <th class="py-3 px-4">Title</th>
                         <th class="py-3 px-4">Severity</th>
                         <th class="py-3 px-4">Status</th>
-                        <th class="py-3 px-6">Action</th>
+                        <th class="py-3 px-6">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-stone-200/70 text-xs">
@@ -81,8 +81,8 @@
                         foreach (var report in Model.Reports)
                         {
                             <tr>
-                                <td class="py-3.5 px-6 text-stone-500 whitespace-nowrap">@report.CreatedAt.ToLocalTime().ToString("MMM d, HH:mm")</td>
-                                <td class="py-3.5 px-4 max-w-md">
+                                <td class="py-4 px-6 text-stone-500 whitespace-nowrap">@report.CreatedAt.ToLocalTime().ToString("MMM d, HH:mm")</td>
+                                <td class="py-4 px-4 max-w-md">
                                     <a asp-controller="Reports" asp-action="Details" asp-route-id="@report.Id"
                                        class="font-semibold text-stone-900 hover:text-[#3F5C48] hover:underline">@report.Title</a>
                                     @if (!string.IsNullOrEmpty(report.DescriptionPreview))
@@ -91,8 +91,8 @@
                                     }
                                     <p class="text-[11px] text-stone-400 mt-0.5">by @report.ReporterName</p>
                                 </td>
-                                <td class="py-3.5 px-4 text-stone-700">@report.Severity.ToDisplayName()</td>
-                                <td class="py-3.5 px-4">
+                                <td class="py-4 px-4 text-stone-700">@report.Severity.ToDisplayName()</td>
+                                <td class="py-4 px-4">
                                     <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(report.Status == "resolved" ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-[#F9EDE6] text-[#B84A27]")">
                                         @report.Status.ToDisplayName()
                                     </span>
@@ -107,24 +107,34 @@
                                         </p>
                                     }
                                 </td>
-                                <td class="py-3.5 px-6 whitespace-nowrap">
-                                    @if (report.Status != "resolved")
-                                    {
-                                        <form method="post" asp-controller="Reports" asp-action="Resolve" asp-route-id="@report.Id"
-                                              onsubmit="return confirm('Mark this error report as resolved?');">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                            <button type="submit" class="bg-[#3F5C48] text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-[#334937] transition cursor-pointer">Mark resolved</button>
-                                        </form>
-                                    }
-                                    else
-                                    {
-                                        <form method="post" asp-controller="Reports" asp-action="Reopen" asp-route-id="@report.Id">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                            <button type="submit" class="bg-white border border-stone-200 text-stone-700 text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-stone-50 transition cursor-pointer">Reopen</button>
-                                        </form>
-                                    }
+                                <td class="py-4 px-6">
+                                    <div class="row-actions">
+                                        <a asp-controller="Reports" asp-action="Details" asp-route-id="@report.Id" class="primary">View</a>
+                                        @if (report.Status != "resolved")
+                                        {
+                                            <form method="post" asp-controller="Reports" asp-action="Resolve" asp-route-id="@report.Id" class="inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                <button type="submit" data-confirm-title="Mark this report as resolved?" data-confirm-text="It will move to Resolved." data-confirm-label="Mark resolved">Mark resolved</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <form method="post" asp-controller="Reports" asp-action="Reopen" asp-route-id="@report.Id" class="inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                <button type="submit" data-confirm-title="Reopen this report?" data-confirm-text="It will go back to Open and the resolution notes will be cleared." data-confirm-label="Reopen">Reopen</button>
+                                            </form>
+                                        }
+                                        @if (User.IsInRole(StaffRoles.Admin))
+                                        {
+                                            <form method="post" asp-controller="Reports" asp-action="Remove" asp-route-id="@report.Id" class="inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                <button type="submit" data-confirm-title="Remove this report?" data-confirm-text="This cannot be undone." data-confirm-label="Remove" data-confirm-danger="true" class="danger">Remove</button>
+                                            </form>
+                                        }
+                                    </div>
                                 </td>
                             </tr>
                         }

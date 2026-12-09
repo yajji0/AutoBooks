@@ -9,6 +9,13 @@
     <link rel="stylesheet" href="~/AutoBooks.styles.css" asp-append-version="true" />
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg?v=2" />
     <link rel="icon" type="image/png" sizes="32x32" href="~/favicon-32.png?v=2" />
+    <script>
+        try {
+            if (localStorage.getItem('sidebar-collapsed') === '1') {
+                document.documentElement.classList.add('sidebar-collapsed-init');
+            }
+        } catch (e) { /* default to expanded */ }
+    </script>
 </head>
 
 <body class="bg-[#FAF8F5] text-stone-900 flex flex-col md:flex-row md:items-start min-h-screen">
@@ -60,83 +67,99 @@
         </details>
     </header>
 
-    <aside class="staff-sidebar hidden md:flex bg-[#1B3A2B] text-white select-none">
+    <aside id="staff-sidebar" class="staff-sidebar hidden md:flex bg-[#1B3A2B] text-white select-none">
         <div class="staff-sidebar-top space-y-6">
-            <a href="/Overview" aria-label="AutoBooks" title="AutoBooks" class="flex items-center px-2 pt-1 text-white">
-                @await Html.PartialAsync("_Logo")
-            </a>
+            <div class="sidebar-head">
+                <a href="/Overview" aria-label="AutoBooks" title="AutoBooks" class="flex items-center px-2 pt-1 text-white">
+                    @await Html.PartialAsync("_Logo")
+                </a>
+                <button type="button" id="sidebar-toggle" class="staff-sidebar-toggle"
+                        aria-label="Collapse sidebar" aria-expanded="true" aria-controls="staff-sidebar"
+                        title="Collapse sidebar">
+                    <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m18.75 4.5-7.5 7.5 7.5 7.5m-6-15L5.25 12l7.5 7.5" />
+                    </svg>
+                </button>
+            </div>
 
-            <p class="px-2 text-[10px] font-bold tracking-wider uppercase text-emerald-200/60">
+            <p class="sidebar-label px-2 text-[10px] font-bold tracking-wider uppercase text-emerald-200/60">
                 @(User.IsInRole(StaffRoles.Admin) ? "Admin workspace" : "Librarian workspace")
             </p>
         </div>
 
         <nav class="staff-nav space-y-1 text-xs font-medium pb-3">
-            <a href="/Overview" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition">
+            <a href="/Overview" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition" @(Context.Request.Path == "/Overview" || (Context.Request.Path.Value ?? "").StartsWith("/Overview/") ? "aria-current=\"page\"" : "") title="Overview" data-tip="Overview">
                 <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4 shrink-0">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
                 </svg>
-                <span>Overview</span>
+                <span class="sidebar-label">Overview</span>
             </a>
 
-            <a href="/Circulation" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition">
+            <a href="/Circulation" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition" @(Context.Request.Path == "/Circulation" || (Context.Request.Path.Value ?? "").StartsWith("/Circulation/") ? "aria-current=\"page\"" : "") title="Circulation" data-tip="Circulation">
                 <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4 shrink-0">
                     <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                 </svg>
-                <span>Circulation</span>
+                <span class="sidebar-label">Circulation</span>
             </a>
 
-            <a href="/Borrowers" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition">
+            <a href="/Borrowers" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition" @(Context.Request.Path == "/Borrowers" || (Context.Request.Path.Value ?? "").StartsWith("/Borrowers/") ? "aria-current=\"page\"" : "") title="Borrowers" data-tip="Borrowers">
                 <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4 shrink-0">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
                 </svg>
-                <span>Borrowers</span>
+                <span class="sidebar-label">Borrowers</span>
             </a>
 
-            <a href="/Inventory" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition">
+            <a href="/Inventory" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition" @(Context.Request.Path == "/Inventory" || (Context.Request.Path.Value ?? "").StartsWith("/Inventory/") ? "aria-current=\"page\"" : "") title="Book inventory" data-tip="Book inventory">
                 <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4 shrink-0">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
                 </svg>
-                <span>Book inventory</span>
+                <span class="sidebar-label">Book inventory</span>
             </a>
 
             @if (User.IsInRole(StaffRoles.Admin))
             {
-                <a href="/AuditLogs" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition">
+                <a href="/AuditLogs" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition" @(Context.Request.Path == "/AuditLogs" || (Context.Request.Path.Value ?? "").StartsWith("/AuditLogs/") ? "aria-current=\"page\"" : "") title="Audit log" data-tip="Audit log">
                     <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4 shrink-0">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                     </svg>
-                    <span>Audit log</span>
+                    <span class="sidebar-label">Audit log</span>
                 </a>
             }
 
-            <a href="/Reports" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition">
+            <a href="/Reports" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition" @(Context.Request.Path == "/Reports" || (Context.Request.Path.Value ?? "").StartsWith("/Reports/") ? "aria-current=\"page\"" : "") title="Error reports" data-tip="Error reports">
                 <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4 shrink-0">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
                 </svg>
-                <span>Error reports</span>
+                <span class="sidebar-label">Error reports</span>
             </a>
 
             @if (User.IsInRole(StaffRoles.Admin))
             {
-                <a href="/Staff" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition">
+                <a href="/Staff" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition" @(Context.Request.Path == "/Staff" || (Context.Request.Path.Value ?? "").StartsWith("/Staff/") ? "aria-current=\"page\"" : "") title="Staff accounts" data-tip="Staff accounts">
                     <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4 shrink-0">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" />
                     </svg>
-                    <span>Staff accounts</span>
+                    <span class="sidebar-label">Staff accounts</span>
                 </a>
 
-                <a href="/Settings" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition">
+                <a href="/Settings" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-100/85 hover:bg-[#244836] hover:text-white transition" @(Context.Request.Path == "/Settings" || (Context.Request.Path.Value ?? "").StartsWith("/Settings/") ? "aria-current=\"page\"" : "") title="Library settings" data-tip="Library settings">
                     <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4 shrink-0">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
                     </svg>
-                    <span>Library settings</span>
+                    <span class="sidebar-label">Library settings</span>
                 </a>
             }
         </nav>
 
-        <div class="staff-user-card bg-[#244836] border border-white/10 rounded-xl space-y-2.5">
-            <div class="flex items-start gap-2.5">
+        <div class="staff-user-card bg-[#244836] border border-white/10 rounded-xl space-y-2.5" style="position:relative">
+            <button type="button" id="sidebar-user-btn" class="sidebar-user-btn user-icon-only"
+                    aria-label="Account" aria-haspopup="true" aria-expanded="false" title="Account" data-tip="Account"
+                    style="display:none;align-items:center;justify-content:center;color:#d6e4d8;background:none;border:0;cursor:pointer;padding:0">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-5 h-5" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                </svg>
+            </button>
+            <div class="flex items-start gap-2.5 user-text">
                 <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4 text-emerald-200/80 mt-0.5 shrink-0">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
                 </svg>
@@ -146,7 +169,7 @@
                 </div>
             </div>
 
-            <form method="post" asp-controller="Account" asp-action="Logout">
+            <form method="post" asp-controller="Account" asp-action="Logout" class="user-text">
                 <button type="submit" class="inline-flex items-center gap-1 text-[11px] text-emerald-100/80 hover:text-white transition cursor-pointer">
                     <span>Sign out</span>
                     <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3 h-3">
@@ -155,9 +178,17 @@
                 </button>
             </form>
 
-            <a href="/Account/ChangePassword" class="inline-flex items-center gap-1 text-[11px] text-emerald-100/80 hover:text-white transition">
+            <a href="/Account/ChangePassword" class="user-text inline-flex items-center gap-1 text-[11px] text-emerald-100/80 hover:text-white transition">
                 <span>Change password</span>
             </a>
+        </div>
+        <div id="sidebar-popover" class="sidebar-popover" hidden role="menu" aria-label="Account">
+            <p class="text-xs font-semibold text-stone-900">@(User.Identity?.Name ?? "Library staff")</p>
+            <p class="text-[11px] text-stone-500">@(User.IsInRole(StaffRoles.Admin) ? "Administrator" : "Authorized librarian")</p>
+            <form method="post" asp-controller="Account" asp-action="Logout">
+                <button type="submit" role="menuitem">Sign out</button>
+            </form>
+            <a href="/Account/ChangePassword" role="menuitem">Change password</a>
         </div>
     </aside>
 
@@ -165,7 +196,44 @@
         @RenderBody()
     </main>
 
+    @await Html.PartialAsync("_ConfirmDialog")
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/confirm-dialog.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
+
+    <script>
+        (function () {
+            var sidebar = document.getElementById('staff-sidebar');
+            var toggle = document.getElementById('sidebar-toggle');
+            if (!sidebar) return;
+            var userBtn = document.getElementById('sidebar-user-btn');
+            var popover = document.getElementById('sidebar-popover');
+            function setCollapsed(collapsed, save) {
+                sidebar.classList.toggle('collapsed', collapsed);
+                document.documentElement.classList.remove('sidebar-collapsed-init');
+                if (toggle) {
+                    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                    toggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+                    toggle.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+                }
+                if (collapsed === false && popover) popover.hidden = true;
+                if (save) { try { localStorage.setItem('sidebar-collapsed', collapsed ? '1' : '0'); } catch (e) { } }
+            }
+            var startCollapsed = document.documentElement.classList.contains('sidebar-collapsed-init');
+            setCollapsed(startCollapsed, false);
+            if (toggle) toggle.addEventListener('click', function () { setCollapsed(!sidebar.classList.contains('collapsed'), true); });
+            function closePopover() { if (!popover) return; popover.hidden = true; if (userBtn) userBtn.setAttribute('aria-expanded', 'false'); }
+            if (userBtn && popover) {
+                userBtn.addEventListener('click', function (event) {
+                    event.stopPropagation();
+                    var open = popover.hidden;
+                    popover.hidden = !open;
+                    userBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                });
+                document.addEventListener('click', function (event) { if (!popover.hidden && !popover.contains(event.target)) closePopover(); });
+                document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closePopover(); });
+            }
+        })();
+    </script>
 </body>
 </html>

@@ -27,6 +27,7 @@ namespace AutoBooks.Controllers.Admin
         [HttpGet]
         public async Task<IActionResult> Index(string? search, int page = 1)
         {
+            await OverdueMarker.MarkIfDueAsync(Db);
             var model = new CirculationIndexViewModel
             {
                 Search = search?.Trim() ?? string.Empty,

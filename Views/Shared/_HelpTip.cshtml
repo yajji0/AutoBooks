@@ -1,0 +1,5 @@
+@* Model is the tip text; ViewData["Label"] is the field name. *@
+<span class="help-tip">
+    <button type="button" class="help-tip-btn" aria-label="Help: @ViewData["Label"]" aria-expanded="false" aria-describedby="tip-@ViewData["Label"]">?</button>
+    <span role="tooltip" id="tip-@ViewData["Label"]" class="help-tip-text">@Model</span>
+</span>

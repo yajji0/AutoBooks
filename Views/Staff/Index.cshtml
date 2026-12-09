@@ -25,20 +25,8 @@
         </a>
     </div>
 
-    @if (TempData["StaffMessage"] is string message)
-    {
-        <div class="bg-[#E7EFEA] border border-[#D4E2D6] text-[#3F5C48] text-sm rounded-2xl px-6 py-3">
-            @message
-        </div>
-    }
-
-    @if (TempData["StaffError"] is string error)
-    {
-        <div class="bg-[#F9EDE6] border border-[#EED9CC] text-[#B84A27] text-sm rounded-2xl px-6 py-3">
-            @error
-        </div>
-    }
-
+    
+    
     @if (!string.IsNullOrEmpty(Model.TempPassword))
     {
         <div class="bg-white border border-stone-200/90 rounded-2xl px-6 py-4 space-y-1">
@@ -52,6 +40,33 @@
         </div>
     }
 
+
+    <form method="get" asp-controller="Staff" asp-action="Index" class="flex flex-col sm:flex-row gap-3">
+        <input name="search" value="@Model.Search" placeholder="Search staff by name or email" aria-label="Search staff"
+               class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#3F5C48]" />
+
+        <select name="roleFilter" onchange="this.form.submit()" aria-label="Filter by role"
+                class="bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+            <option value="">All roles</option>
+            <option value="@StaffRoles.Admin" selected="@(Model.RoleFilter == StaffRoles.Admin)">Admin</option>
+            <option value="@StaffRoles.Librarian" selected="@(Model.RoleFilter == StaffRoles.Librarian)">Librarian</option>
+        </select>
+
+        <select name="statusFilter" onchange="this.form.submit()" aria-label="Filter by status"
+                class="bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+            <option value="">All statuses</option>
+            <option value="Active" selected="@(Model.StatusFilter == "Active")">Active</option>
+            <option value="blocked" selected="@(Model.StatusFilter == "blocked")">Blocked</option>
+        </select>
+
+        <noscript>
+            <button type="submit" class="bg-[#3F5C48] text-white text-xs font-semibold px-6 py-2.5 rounded-lg hover:bg-[#334937] transition cursor-pointer">Filter</button>
+        </noscript>
+
+        <a asp-controller="Staff" asp-action="Index"
+           class="inline-flex items-center justify-center bg-white border border-stone-200 text-stone-700 text-xs font-semibold px-5 py-2.5 rounded-xl hover:bg-stone-50 transition">Reset</a>
+    </form>
+
     <section class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
@@ -64,6 +79,10 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-stone-200/70 text-xs">
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <tr><td colspan="4" class="py-10 px-6 text-center text-stone-500">No staff match this view.</td></tr>
+                    }
                     @foreach (var row in Model.Rows)
                     {
                         var isSelf = Model.CurrentUserId.HasValue && Model.CurrentUserId.Value == row.Id;
@@ -108,32 +127,41 @@
                                 }
                             </td>
                             <td class="py-4 px-6">
-                                @if (isSelf)
-                                {
-                                    <span class="text-[11px] text-stone-400">—</span>
-                                }
-                                else
-                                {
-                                    <div class="flex items-center gap-3">
-                                        <form method="post" asp-controller="Staff" asp-action="ResetPassword">
+                                <div class="row-actions">
+                                    @if (isSelf)
+                                    {
+                                        <span class="text-[11px] text-stone-400" title="Use Change password for your own account.">Use Change password for your own account</span>
+                                    }
+                                    else
+                                    {
+                                        <form method="post" asp-controller="Staff" asp-action="ResetPassword" class="inline">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="id" value="@row.Id" />
-                                            <button type="submit" class="text-[11px] font-semibold text-stone-600 hover:underline cursor-pointer">
-                                                Reset password
-                                            </button>
+                                            <button type="submit" data-confirm-title="Reset password for @row.FullName?" data-confirm-text="They will get a temporary password and must change it at the next sign-in." data-confirm-label="Reset password"
+                                                    title="Reset this staff member's password"
+                                                    "">Reset password</button>
                                         </form>
 
-                                        <form method="post" asp-controller="Staff" asp-action="SetStatus">
+                                        <form method="post" asp-controller="Staff" asp-action="SetStatus" class="inline">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="id" value="@row.Id" />
                                             <input type="hidden" name="status" value="@(row.IsActive ? "blocked" : "Active")" />
-                                            <button type="submit"
-                                                    class="text-[11px] font-semibold @(row.IsActive ? "text-[#B84A27]" : "text-[#3F5C48]") hover:underline cursor-pointer">
-                                                @(row.IsActive ? "Block" : "Activate")
-                                            </button>
+                                            @if (row.IsActive)
+                                            {
+                                                <button type="submit" data-confirm-title="Block this account?" data-confirm-text="They will be signed out and cannot log in." data-confirm-label="Block" data-confirm-danger="true"
+                                                        @(row.IsLastAdmin ? "disabled" : "")
+                                                        title="@(row.IsLastAdmin ? "This is the last admin. Make someone else an admin first." : "Block this account")"
+                                                        class="danger">Block</button>
+                                            }
+                                            else
+                                            {
+                                                <button type="submit" data-confirm-title="Unblock this account?" data-confirm-text="They can sign in again." data-confirm-label="Unblock" data-confirm-green="true"
+                                                        title="Unblock this account"
+                                                        "">Unblock</button>
+                                            }
                                         </form>
-                                    </div>
-                                }
+                                    }
+                                </div>
                             </td>
                         </tr>
                     }
@@ -152,21 +180,21 @@
                     @if (Model.HasPrevious)
                     {
                         <a asp-controller="Staff" asp-action="Index"
-                           asp-route-page="@(Model.Page - 1)"
+                           asp-route-search="@Model.Search" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter" asp-route-page="@(Model.Page - 1)"
                            class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a>
                     }
 
                     @for (var number = 1; number <= Model.TotalPages; number++)
                     {
                         <a asp-controller="Staff" asp-action="Index"
-                           asp-route-page="@number"
+                           asp-route-search="@Model.Search" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter" asp-route-page="@number"
                            class="px-3 py-1.5 rounded-lg border font-medium transition @(number == Model.Page ? "bg-[#3F5C48] text-white border-[#3F5C48]" : "border-stone-200 text-stone-700 hover:bg-stone-50")">@number</a>
                     }
 
                     @if (Model.HasNext)
                     {
                         <a asp-controller="Staff" asp-action="Index"
-                           asp-route-page="@(Model.Page + 1)"
+                           asp-route-search="@Model.Search" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter" asp-route-page="@(Model.Page + 1)"
                            class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a>
                     }
                 </div>

@@ -1,6 +1,4 @@
 using AutoBooks.Data;
-using AutoBooks.Models;
-using MongoDB.Driver;
 
 namespace AutoBooks.Services
 {
@@ -23,29 +21,13 @@ namespace AutoBooks.Services
                 {
                     using var scope = _services.CreateScope();
                     var db = scope.ServiceProvider.GetRequiredService<MongoDBContext>();
-                    var now = DateTime.UtcNow;
-
-                    var loans = await db.Loans.Find(l => l.ReturnedAt == null && l.Status != "overdue").ToListAsync(stoppingToken);
-                    var overdueIds = loans
-                        .Where(l => UtcDate.AsUtc(l.DueAt) < now)
-                        .Select(l => l.Id)
-                        .ToList();
-
-                    if (overdueIds.Count > 0)
-                    {
-                        await db.Loans.UpdateManyAsync(
-                            Builders<Loan>.Filter.In(l => l.Id, overdueIds),
-                            Builders<Loan>.Update.Set(l => l.Status, "overdue"),
-                            cancellationToken: stoppingToken);
-
-                        _logger.LogInformation("Marked {Count} loans as overdue.", overdueIds.Count);
-                    }
+                    var count = await OverdueMarker.MarkAsync(db, stoppingToken);
+                    if (count > 0) _logger.LogInformation("Marked {Count} loans as overdue.", count);
                 }
                 catch (Exception ex)
                 {
                     _logger.LogWarning(ex, "Overdue marker run failed.");
                 }
-
                 await Task.Delay(TimeSpan.FromHours(24), stoppingToken);
             }
         }

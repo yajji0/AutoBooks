@@ -17,10 +17,7 @@
         <p class="text-sm text-stone-600 mt-1.5">Enter the ISBN to find the active loan, then confirm the return.</p>
     </div>
 
-    @if (TempData["CirculationMessage"] is string message)
-    {
-        <div class="bg-[#E7EFEA] border border-[#D4E2D6] text-[#3F5C48] text-sm rounded-2xl px-6 py-3">@message</div>
-    }
+    @await Html.PartialAsync("_Alerts")
 
     <form method="get" asp-controller="Circulation" asp-action="Return" class="flex gap-3 max-w-2xl">
         <input name="isbn" value="@Model.Isbn" placeholder="Scan or type the book's ISBN"

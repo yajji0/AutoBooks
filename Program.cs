@@ -5,6 +5,11 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using MongoDB.Bson;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.DataProtection;
+using System.Security.Cryptography;
+using System.Text;
 using MongoDB.Bson.Serialization.Conventions;
 using MongoDB.Driver;
 using System.Security.Claims;
@@ -15,6 +20,13 @@ ConventionRegistry.Register(
     _ => true);
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Vercel sends traffic to port 80 unless PORT is set. Locally, keep the usual URLs.
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
 
 builder.Services.AddControllersWithViews(options =>
 {
@@ -31,6 +43,9 @@ builder.Services
     {
         options.LoginPath = "/Account/Login";
         options.AccessDeniedPath = "/Account/Login";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
 
         // The role and the active status can change while someone is signed in.
@@ -85,15 +100,18 @@ builder.Services
         };
     });
 
-var mongoConnectionString =
-    builder.Configuration["MongoDb:ConnectionString"]
-    ?? throw new InvalidOperationException(
-        "MongoDb:ConnectionString is missing from configuration.");
-
-var mongoDatabaseName =
-    builder.Configuration["MongoDb:DatabaseName"]
-    ?? throw new InvalidOperationException(
-        "MongoDb:DatabaseName is missing from configuration.");
+var mongoConnectionString = builder.Configuration["MongoDb:ConnectionString"];
+if (string.IsNullOrWhiteSpace(mongoConnectionString))
+{
+    throw new InvalidOperationException(
+        "MongoDb:ConnectionString is missing. Set MongoDb__ConnectionString in the environment (Vercel project settings or user secrets locally).");
+}
+var mongoDatabaseName = builder.Configuration["MongoDb:DatabaseName"];
+if (string.IsNullOrWhiteSpace(mongoDatabaseName))
+{
+    throw new InvalidOperationException(
+        "MongoDb:DatabaseName is missing. Set MongoDb__DatabaseName in the environment.");
+}
 
 builder.Services.AddSingleton<IMongoClient>(
     _ => new MongoClient(mongoConnectionString));
@@ -107,7 +125,19 @@ builder.Services.AddSingleton<IMongoDatabase>(serviceProvider =>
 builder.Services.AddSingleton<MongoDBContext>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<BookLookupService>();
-builder.Services.AddHostedService<OverdueMarkerService>();
+builder.Services.AddDataProtection().SetApplicationName("AutoBooks");
+builder.Services.AddSingleton<Microsoft.AspNetCore.DataProtection.Repositories.IXmlRepository>(sp =>
+    new MongoDataProtectionRepository(() => sp.GetRequiredService<MongoDBContext>()));
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IPostConfigureOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>, MongoKeyPostConfigure>();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Where(m => m != "video/mp4" && m != "video/webm");
+});
+if (string.Equals(Environment.GetEnvironmentVariable("ENABLE_BACKGROUND_JOBS"), "true", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddHostedService<OverdueMarkerService>();
+}
 
 var app = builder.Build();
 
@@ -115,64 +145,111 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<MongoDBContext>();
     await SeedData.EnsureSeededAsync(db);
-    await SeedData.EnsureAuditSeededAsync(db);
-
-    // Indexes for the queries the pages run. Existing indexes are left alone.
-    await TryCreateIndexAsync(db.Users, new CreateIndexModel<StaffUser>(
-        Builders<StaffUser>.IndexKeys.Ascending(u => u.Email), new CreateIndexOptions { Unique = true }));
-    await TryCreateIndexAsync(db.Books, new CreateIndexModel<Book>(
-        Builders<Book>.IndexKeys.Ascending(b => b.Isbn13)));
-    await TryCreateIndexAsync(db.Loans, new CreateIndexModel<Loan>(
-        Builders<Loan>.IndexKeys.Ascending(l => l.ReturnedAt)));
-
-    // Old loans have no book title. Fill it while the book still exists.
-    var loansMissingTitle = await db.Loans
-        .Find(Builders<Loan>.Filter.Or(
-            Builders<Loan>.Filter.Eq(l => l.BookTitle, string.Empty),
-            Builders<Loan>.Filter.Exists(l => l.BookTitle, false)))
-        .ToListAsync();
-
-    foreach (var loan in loansMissingTitle)
+    if (!app.Environment.IsProduction())
     {
-        var book = await db.Books.Find(b => b.Id == loan.BookId).FirstOrDefaultAsync();
+        await SeedData.EnsureAuditSeededAsync(db);
+    }
 
-        if (book is not null)
+    // On Vercel, create the first admin only from env vars. Never log passwords.
+    if (app.Environment.IsProduction())
+    {
+        var adminEmail = Environment.GetEnvironmentVariable("ADMIN_EMAIL")?.Trim().ToLowerInvariant();
+        var adminPassword = Environment.GetEnvironmentVariable("ADMIN_PASSWORD");
+        if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
         {
-            await db.Loans.UpdateOneAsync(
-                l => l.Id == loan.Id,
-                Builders<Loan>.Update.Set(l => l.BookTitle, book.Title));
+            var exists = await db.Users.Find(u => u.Email == adminEmail).AnyAsync();
+            if (!exists)
+            {
+                var admin = new StaffUser
+                {
+                    FullName = "Administrator",
+                    Email = adminEmail,
+                    Role = StaffRoles.Admin,
+                    Status = "Active",
+                    MustChangePassword = true,
+                    SessionStamp = Guid.NewGuid().ToString("N"),
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                };
+                admin.PasswordHash = new PasswordHasher<StaffUser>().HashPassword(admin, adminPassword);
+                await db.Users.InsertOneAsync(admin);
+            }
         }
     }
 
-    // One spelling for borrower status: "active" or "blocked".
-    var borrowers = await db.Borrowers.Find(_ => true).ToListAsync();
-
-    foreach (var borrower in borrowers)
+    // Indexes run in the background so the first request is not blocked.
+    _ = Task.Run(async () =>
     {
-        var status = BorrowerStatus.Normalize(borrower.Status);
-
-        if (borrower.Status != status)
+        try
         {
-            await db.Borrowers.UpdateOneAsync(
-                b => b.Id == borrower.Id,
-                Builders<Borrower>.Update.Set(b => b.Status, status));
-        }
-    }
+            await TryCreateIndexAsync(db.Users, new CreateIndexModel<StaffUser>(
+                Builders<StaffUser>.IndexKeys.Ascending(u => u.Email), new CreateIndexOptions { Unique = true }));
+            await TryCreateIndexAsync(db.Books, new CreateIndexModel<Book>(
+                Builders<Book>.IndexKeys.Ascending(b => b.Isbn13)));
+            await TryCreateIndexAsync(db.Loans, new CreateIndexModel<Loan>(
+                Builders<Loan>.IndexKeys.Ascending(l => l.ReturnedAt)));
 
-    // The unique student ID index can only be made once duplicate rows are merged.
-    if ((await BorrowerIdentity.FindDuplicatesAsync(db)).Count == 0)
-    {
-        await BorrowerIdentity.TryEnsureUniqueIndexAsync(db);
-    }
-    else
-    {
-        Console.WriteLine("Duplicate borrower student IDs found. Run: dotnet run -- borrowers-duplicates");
-    }
+            // Old loans have no book title. Fill it while the book still exists.
+            var loansMissingTitle = await db.Loans
+                .Find(Builders<Loan>.Filter.Or(
+                    Builders<Loan>.Filter.Eq(l => l.BookTitle, string.Empty),
+                    Builders<Loan>.Filter.Exists(l => l.BookTitle, false)))
+                .ToListAsync();
+            foreach (var loan in loansMissingTitle)
+            {
+                var book = await db.Books.Find(b => b.Id == loan.BookId).FirstOrDefaultAsync();
+                if (book is not null)
+                {
+                    await db.Loans.UpdateOneAsync(l => l.Id == loan.Id, Builders<Loan>.Update.Set(l => l.BookTitle, book.Title));
+                }
+            }
+
+            // One spelling for borrower status: "active" or "blocked".
+            var borrowers = await db.Borrowers.Find(_ => true).ToListAsync();
+            foreach (var borrower in borrowers)
+            {
+                var status = BorrowerStatus.Normalize(borrower.Status);
+                if (borrower.Status != status)
+                {
+                    await db.Borrowers.UpdateOneAsync(b => b.Id == borrower.Id, Builders<Borrower>.Update.Set(b => b.Status, status));
+                }
+            }
+
+            if ((await BorrowerIdentity.FindDuplicatesAsync(db)).Count == 0)
+            {
+                await BorrowerIdentity.TryEnsureUniqueIndexAsync(db);
+            }
+            else
+            {
+                Console.WriteLine("Duplicate borrower student IDs found. Run: dotnet run -- borrowers-duplicates");
+            }
+        }
+        catch { }
+    });
 }
+
+// Vercel ends HTTPS in front of the app. Trust its forwarded headers first.
+var forwardedOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+    RequireHeaderSymmetry = false
+};
+forwardedOptions.KnownIPNetworks.Clear();
+forwardedOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedOptions);
+app.UseResponseCompression();
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseHsts();
+    if (!app.Environment.IsProduction())
+    {
+        app.UseHsts();
+    }
+    app.UseExceptionHandler("/error");
+}
+else
+{
+    app.UseDeveloperExceptionPage();
 }
 
 // Basic safety headers. Shortcut: no Content-Security-Policy, because the views
@@ -185,7 +262,10 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsProduction())
+{
+    app.UseHttpsRedirection();
+}
 app.UseRouting();
 app.UseAuthentication();
 
@@ -218,6 +298,22 @@ app.Use(async (context, next) =>
 });
 
 app.UseAuthorization();
+
+app.MapGet("/healthz", () => Results.Ok());
+app.MapGet("/error", () => Results.Content("<h1>Something went wrong</h1><p>Please try again.</p>", "text/html"));
+app.MapGet("/internal/mark-overdue", async (HttpContext context) =>
+{
+    var secret = Environment.GetEnvironmentVariable("CRON_SECRET");
+    if (string.IsNullOrEmpty(secret)) return Results.NotFound();
+    var header = context.Request.Headers.Authorization.ToString();
+    var expected = "Bearer " + secret;
+    var ok = header.Length == expected.Length && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(header), Encoding.UTF8.GetBytes(expected));
+    if (!ok) return Results.Unauthorized();
+    var db = context.RequestServices.GetRequiredService<MongoDBContext>();
+    await OverdueMarker.MarkAsync(db);
+    return Results.Ok();
+});
+
 app.MapStaticAssets();
 app.MapControllerRoute(
     name: "Home Page",

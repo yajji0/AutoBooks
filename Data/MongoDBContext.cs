@@ -1,4 +1,6 @@
 using AutoBooks.Models;
+using AutoBooks.Services;
+using MongoDB.Bson;
 using MongoDB.Driver;
 
 namespace AutoBooks.Data
@@ -20,5 +22,7 @@ namespace AutoBooks.Data
         public IMongoCollection<AuditLog> AuditLogs => _database.GetCollection<AuditLog>("auditLogs");
         public IMongoCollection<ErrorReports> ErrorReports => _database.GetCollection<ErrorReports>("errorReports");
         public IMongoCollection<LibrarySettings> Settings => _database.GetCollection<LibrarySettings>("settings");
+        public IMongoCollection<MongoDataProtectionRepository.KeyDoc> DataProtectionKeys => _database.GetCollection<MongoDataProtectionRepository.KeyDoc>("dataProtectionKeys");
+        public IMongoCollection<BsonDocument> AppState => _database.GetCollection<BsonDocument>("appState");
     }
 }

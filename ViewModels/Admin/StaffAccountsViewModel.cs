@@ -19,6 +19,10 @@ public class StaffAccountsViewModel
     public int LastIndex => Math.Min(Page * PageSize, TotalCount);
 
     public ObjectId? CurrentUserId { get; set; }
+    public string Search { get; set; } = string.Empty;
+    public string RoleFilter { get; set; } = string.Empty;
+    public string StatusFilter { get; set; } = string.Empty;
+    public bool IsLastAdminRow(ObjectId id) => Rows.Count(r => string.Equals(r.Role, StaffRoles.Admin, StringComparison.OrdinalIgnoreCase) && r.IsActive) <= 1 && Rows.Any(r => r.Id == id && string.Equals(r.Role, StaffRoles.Admin, StringComparison.OrdinalIgnoreCase) && r.IsActive);
 
     // Set once after creating an account, then cleared.
     public string? TempPassword { get; set; }
@@ -35,6 +39,7 @@ public class StaffRowViewModel
     public DateTime LastLoginAt { get; set; }
 
     public bool IsActive => string.Equals(Status, "active", StringComparison.OrdinalIgnoreCase);
+    public bool IsLastAdmin { get; set; }
 }
 
 public class StaffCreateViewModel

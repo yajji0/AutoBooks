@@ -1,0 +1,32 @@
+@* Renders nothing when there is no message. *@
+@{
+    var errors = ViewData.ModelState.Values
+        .SelectMany(v => v.Errors)
+        .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Something went wrong. Please check the form and try again." : e.ErrorMessage)
+        .Distinct()
+        .ToList();
+    var success = new[] { "InventoryMessage", "CirculationMessage", "BorrowerMessage", "ReportsMessage", "SettingsMessage", "StaffMessage", "PasswordMessage" }
+        .Select(k => TempData[k] as string)
+        .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
+    var errorBar = TempData["StaffError"] as string;
+}
+
+@if (errors.Count > 0)
+{
+    <div role="alert" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-6 py-3">
+        <ul class="list-disc pl-5 space-y-1">
+            @foreach (var error in errors)
+            {
+                <li>@error</li>
+            }
+        </ul>
+    </div>
+}
+@if (!string.IsNullOrWhiteSpace(errorBar))
+{
+    <div role="alert" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-6 py-3">@errorBar</div>
+}
+@if (!string.IsNullOrWhiteSpace(success))
+{
+    <div role="status" class="bg-[#E7EFEA] border border-[#D4E2D6] text-[#3F5C48] text-sm rounded-2xl px-6 py-3">@success</div>
+}

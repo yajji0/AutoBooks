@@ -21,8 +21,39 @@ public static class BookFormValidator
             && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
     }
 
+
+    // Free text fields (Genre, Category, Language, Description): trim only, then
+    // silently cut at a generous limit. Any text is accepted. Never an error.
+    public static string FreeText(string? value, int maxLength)
+    {
+        var v = (value ?? string.Empty).Trim();
+        return v.Length <= maxLength ? v : v[..maxLength];
+    }
+
+    public static readonly string[] GenreStarters =
+        { "Fiction", "Non-Fiction", "Science", "Technology", "History", "Biography", "Reference", "Children's", "Education" };
+    public static readonly string[] LanguageStarters =
+        { "English", "Filipino", "Tagalog", "Cebuano", "Ilocano", "Spanish", "Japanese", "Korean", "Chinese", "French" };
+
+    // Distinct, sorted, case-insensitive suggestions: starter list + values already in the books.
+    public static List<string> Suggestions(string[] starters, IEnumerable<string?> existing)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<string>();
+        foreach (var v in starters.Concat(existing))
+        {
+            // A stored value may be a comma list; suggest each part on its own.
+            foreach (var part in (v ?? string.Empty).Split(','))
+            {
+                var c = Collapse(part);
+                if (c.Length > 0 && seen.Add(c)) list.Add(c);
+            }
+        }
+        return list.OrderBy(v => v, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     // Returns error or null. All rules from item 3.
-    public static string? Check(string isbn, string title, string authors, string publisher, int? year, int? pages, string shelf, string cover, string description, int copies, int minStock)
+    public static string? Check(string isbn, string title, string authors, string publisher, int? year, int? pages, string shelf, string cover, int copies, int minStock)
     {
         if (!IsbnValidator.IsValid(isbn)) return IsbnValidator.InvalidMessage;
         var t = Collapse(title);
@@ -40,7 +71,6 @@ public static class BookFormValidator
         if (minStock < 0 || minStock > 100) return "Minimum stock level must be 0 to 100.";
         if (!ValidShelf(Collapse(shelf))) return "Shelf location may use only letters, numbers, dashes, dots, and spaces (max 20).";
         if (!ValidCoverUrl(cover)) return "Cover image URL must be a valid http or https link.";
-        if ((description ?? string.Empty).Length > 2000) return "Description must be at most 2000 characters.";
         return null;
     }
 }

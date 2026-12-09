@@ -26,10 +26,7 @@
         </div>
     </div>
 
-    @if (TempData["CirculationMessage"] is string message)
-    {
-        <div class="bg-[#E7EFEA] border border-[#D4E2D6] text-[#3F5C48] text-sm rounded-2xl px-6 py-3">@message</div>
-    }
+    @await Html.PartialAsync("_Alerts")
 
     <form method="get" asp-controller="Circulation" asp-action="Index" class="flex gap-3">
         <input name="search" value="@Model.Search" placeholder="Filter by borrower, student ID, title or ISBN"

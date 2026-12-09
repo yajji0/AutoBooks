@@ -4,8 +4,9 @@ public static class IsbnValidator
 {
     public const string InvalidMessage = "This ISBN is not valid. Check the digits on the back cover.";
 
+    // Remove only spaces and dashes. Any other letter stays, so checking fails.
     public static string Clean(string? isbn) =>
-        new((isbn ?? string.Empty).Where(c => char.IsDigit(c) || c == 'X' || c == 'x').ToArray().Select(char.ToUpperInvariant).ToArray());
+        (isbn ?? string.Empty).Replace(" ", string.Empty).Replace("-", string.Empty).ToUpperInvariant();
 
     public static bool IsValid(string? isbn)
     {

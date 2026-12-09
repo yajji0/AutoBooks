@@ -28,12 +28,25 @@ namespace AutoBooks.Controllers.Admin
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? search, string? status, int page = 1)
+        public async Task<IActionResult> Index(string? search, string? availability, int page = 1)
         {
+            // Old status links: available -> onshelf, out -> out (only when availability is not set).
+            if (string.IsNullOrWhiteSpace(availability))
+            {
+                var oldStatus = Request.Query["status"].ToString().Trim().ToLowerInvariant();
+                availability = oldStatus switch
+                {
+                    "available" or "onshelf" => InventoryAvailability.OnShelf,
+                    "out" => InventoryAvailability.Out,
+                    "out of stock" => InventoryAvailability.Out,
+                    _ => availability
+                };
+            }
+
             var model = new InventoryListViewModel
             {
                 Search = search?.Trim() ?? string.Empty,
-                StatusFilter = status ?? string.Empty,
+                AvailabilityFilter = InventoryAvailability.Normalize(availability),
                 Page = page < 1 ? 1 : page
             };
 
@@ -52,14 +65,7 @@ namespace AutoBooks.Controllers.Admin
             var books = await Db.Books.Find(bookFilter).ToListAsync();
             var inventoryFilter = Builders<Inventory>.Filter.In(i => i.BookId, books.Select(b => b.Id));
 
-            if (model.StatusFilter == "Available")
-            {
-                inventoryFilter &= Builders<Inventory>.Filter.Gt(i => i.AvailableCount, 0);
-            }
-            else if (model.StatusFilter == "Out of stock")
-            {
-                inventoryFilter &= Builders<Inventory>.Filter.Eq(i => i.AvailableCount, 0);
-            }
+            inventoryFilter &= InventoryAvailability.FilterFor(model.AvailabilityFilter);
 
             var inventory = await Db.Inventories.Find(inventoryFilter).ToListAsync();
             var bookLookup = books.ToDictionary(b => b.Id);
@@ -102,15 +108,38 @@ namespace AutoBooks.Controllers.Admin
             return View(model);
         }
 
-        [HttpGet]
-        public async Task<IActionResult> Add()
+
+        private async Task<(List<string> Genres, List<string> Categories, List<string> Languages)> WordSuggestionsAsync()
         {
             var genres = await (await Db.Books.DistinctAsync(b => b.Genre, FilterDefinition<Book>.Empty)).ToListAsync();
             var languages = await (await Db.Books.DistinctAsync(b => b.Language, FilterDefinition<Book>.Empty)).ToListAsync();
+            var categories = (await Db.Books.Find(FilterDefinition<Book>.Empty).Project(b => b.Categories).ToListAsync())
+                .SelectMany(c => c ?? new List<string>());
+            return (
+                BookFormValidator.Suggestions(BookFormValidator.GenreStarters, genres),
+                BookFormValidator.Suggestions(BookFormValidator.GenreStarters, categories),
+                BookFormValidator.Suggestions(BookFormValidator.LanguageStarters, languages));
+        }
+
+        private async Task ApplyWordsAsync(string genre, string category, string language, Book? book)
+        {
+            if (book is null) return;
+            book.Genre = genre;
+            book.Categories = string.IsNullOrWhiteSpace(category) ? new List<string>() : new List<string> { category };
+            book.Language = language;
+            book.UpdatedAt = DateTime.UtcNow;
+            await Db.Books.ReplaceOneAsync(b => b.Id == book.Id, book);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Add()
+        {
+            var (genres, categories, languages) = await WordSuggestionsAsync();
             var model = new AddBooksViewModel
             {
-                Genres = genres.Where(g => !string.IsNullOrWhiteSpace(g)).OrderBy(g => g).ToList(),
-                Languages = languages.Where(g => !string.IsNullOrWhiteSpace(g)).OrderBy(g => g).ToList()
+                Genres = genres,
+                Categories = categories,
+                Languages = languages
             };
             return View(model);
         }
@@ -122,15 +151,15 @@ namespace AutoBooks.Controllers.Admin
             model.Title = BookFormValidator.Collapse(model.Title);
             model.Authors = BookFormValidator.Collapse(model.Authors);
             model.Publisher = BookFormValidator.Collapse(model.Publisher);
-            model.Genre = BookFormValidator.Collapse(model.Genre);
-            model.Category = BookFormValidator.Collapse(model.Category);
-            model.Language = BookFormValidator.Collapse(model.Language);
+            model.Genre = BookFormValidator.FreeText(model.Genre, 500);
+            model.Category = BookFormValidator.FreeText(model.Category, 500);
+            model.Language = BookFormValidator.FreeText(model.Language, 500);
             model.ShelfLocation = BookFormValidator.Collapse(model.ShelfLocation);
             model.CoverImageUrl = (model.CoverImageUrl ?? string.Empty).Trim();
-            model.Description = (model.Description ?? string.Empty).Trim();
+            model.Description = BookFormValidator.FreeText(model.Description, 5000);
 
             var problem = BookFormValidator.Check(model.Isbn, model.Title, model.Authors, model.Publisher,
-                model.PublishedYear, model.PageCount, model.ShelfLocation, model.CoverImageUrl, model.Description,
+                model.PublishedYear, model.PageCount, model.ShelfLocation, model.CoverImageUrl,
                 model.CopiesReceived, 0);
 
             if (problem is not null)
@@ -144,13 +173,16 @@ namespace AutoBooks.Controllers.Admin
                     : problem.StartsWith("Copies") ? nameof(model.CopiesReceived)
                     : problem.StartsWith("Shelf") ? nameof(model.ShelfLocation)
                     : problem.StartsWith("Cover") ? nameof(model.CoverImageUrl)
-                    : problem.StartsWith("Description") ? nameof(model.Description)
                     : string.Empty;
                 ModelState.AddModelError(field, problem);
             }
 
             if (!ModelState.IsValid)
             {
+                var (genres, categories, languages) = await WordSuggestionsAsync();
+                model.Genres = genres;
+                model.Categories = categories;
+                model.Languages = languages;
                 return View(model);
             }
 
@@ -181,7 +213,7 @@ namespace AutoBooks.Controllers.Admin
                         Isbn13 = isbn,
                         Isbn10 = BookLookupService.ToIsbn10(isbn),
                         Authors = (model.Authors ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
-                        Categories = (model.Category ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
+                        Categories = string.IsNullOrWhiteSpace(model.Category) ? new List<string>() : new List<string> { model.Category },
                         Genre = (model.Genre ?? string.Empty).Trim(),
                         Language = (model.Language ?? string.Empty).Trim(),
                         Publisher = (model.Publisher ?? string.Empty).Trim(),
@@ -250,7 +282,7 @@ namespace AutoBooks.Controllers.Admin
                 result.CoverImageUrl,
                 result.Language,
                 result.Genre,
-                category = result.Genre,
+                result.Category,
                 result.Sources,
                 result.Missing,
                 result.Found,
@@ -282,6 +314,8 @@ namespace AutoBooks.Controllers.Admin
                 return NotFound();
             }
 
+            var (genres, categories, languages) = await WordSuggestionsAsync();
+
             return View(new InventoryEditViewModel
             {
                 InventoryId = inventory.Id,
@@ -290,7 +324,11 @@ namespace AutoBooks.Controllers.Admin
                 Authors = string.Join(", ", book.Authors),
                 Isbn13 = book.Isbn13,
                 Genre = book.Genre,
+                Category = string.Join(", ", book.Categories ?? new List<string>()),
                 Language = book.Language,
+                Genres = genres,
+                Categories = categories,
+                Languages = languages,
                 PageCount = book.PageCount,
                 TotalCopies = inventory.TotalCopies,
                 AvailableCount = inventory.AvailableCount,
@@ -319,8 +357,9 @@ namespace AutoBooks.Controllers.Admin
                 model.Title = book.Title;
                 model.Authors = string.Join(", ", book.Authors);
                 model.Isbn13 = book.Isbn13;
-                model.Genre = book.Genre;
-                model.Language = book.Language;
+                model.Genre = BookFormValidator.FreeText(model.Genre, 500);
+                model.Category = BookFormValidator.FreeText(model.Category, 500);
+                model.Language = BookFormValidator.FreeText(model.Language, 500);
                 model.PageCount = book.PageCount;
             }
 
@@ -343,15 +382,24 @@ namespace AutoBooks.Controllers.Admin
                 ModelState.AddModelError(nameof(model.ShelfLocation), "Shelf location may use only letters, numbers, dashes, dots, and spaces (max 20).");
             }
 
-            if (model.TotalCopies < 0)
+            if (model.TotalCopies < 1 || model.TotalCopies > 999)
             {
-                ModelState.AddModelError(nameof(model.TotalCopies), "Total copies cannot be negative.");
+                ModelState.AddModelError(nameof(model.TotalCopies), "Total copies must be 1 to 999.");
             }
+
+
+
 
             if (!ModelState.IsValid)
             {
+                var (genres, categories, languages) = await WordSuggestionsAsync();
+                model.Genres = genres;
+                model.Categories = categories;
+                model.Languages = languages;
                 return View(model);
             }
+
+            await ApplyWordsAsync(model.Genre, model.Category, model.Language, book);
 
             try
             {

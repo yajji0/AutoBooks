@@ -1,3 +1,4 @@
+using AutoBooks.Services;
 using MongoDB.Bson;
 
 namespace AutoBooks.ViewModels.Admin;
@@ -5,7 +6,7 @@ namespace AutoBooks.ViewModels.Admin;
 public class InventoryListViewModel
 {
     public string Search { get; set; } = string.Empty;
-    public string StatusFilter { get; set; } = string.Empty;
+    public string AvailabilityFilter { get; set; } = InventoryAvailability.All;
 
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 10;
@@ -36,7 +37,7 @@ public class InventoryRowViewModel
     public int MinimumStockLevel { get; set; }
 
     public string Status => AvailableCount > 0 ? "Available" : "Out of stock";
-    public bool LowStock => AvailableCount > 0 && AvailableCount <= MinimumStockLevel;
+    public bool LowStock => InventoryAvailability.Matches(InventoryAvailability.Low, AvailableCount, OnLoanCount, MinimumStockLevel);
 }
 
 public class InventoryDeleteViewModel

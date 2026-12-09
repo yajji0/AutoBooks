@@ -31,8 +31,11 @@ namespace AutoBooks.Controllers
 
             var genres = await _db.Books.DistinctAsync(b => b.Genre, Builders<Book>.Filter.Ne(b => b.Genre, string.Empty));
             model.AvailableGenres = (await genres.ToListAsync())
+                .SelectMany(value => value.Split(','))
+                .Select(value => value.Trim())
                 .Where(value => !string.IsNullOrWhiteSpace(value))
-                .OrderBy(value => value)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
             var languages = await _db.Books.DistinctAsync(b => b.Language, Builders<Book>.Filter.Ne(b => b.Language, string.Empty));

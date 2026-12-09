@@ -37,9 +37,15 @@ public class BorrowerFormViewModel
     public string Id { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Enter the borrower's full name.")]
+    [StringLength(100, MinimumLength = 2, ErrorMessage = "Name must be 2 to 100 characters.")]
     public string FullName { get; set; } = string.Empty;
+    [Required(ErrorMessage = "Enter a student ID.")]
+    [StringLength(20, MinimumLength = 3, ErrorMessage = "Student ID must be 3 to 20 characters.")]
+    [RegularExpression(@"^[A-Za-z0-9\-]+$", ErrorMessage = "Student ID may use only letters, numbers, and dashes.")]
     public string StudentId { get; set; } = string.Empty;
+    [StringLength(100, ErrorMessage = "Course must be at most 100 characters.")]
     public string Course { get; set; } = string.Empty;
+    [StringLength(254, ErrorMessage = "Contact is too long.")]
     public string Contact { get; set; } = string.Empty;
     public string Status { get; set; } = "Active";
     public string ExistingName { get; set; } = string.Empty;

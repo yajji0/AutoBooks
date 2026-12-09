@@ -12,6 +12,9 @@ node_modules/
 *.p12
 *.keystore
 secrets.json
+appsettings.Development.json
+*.local.json
+.vercel/
 Thumbs.db
 .DS_Store
 

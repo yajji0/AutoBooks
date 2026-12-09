@@ -56,7 +56,7 @@
             @Html.AntiForgeryToken()
             <input type="hidden" name="id" value="@Model.InventoryId" />
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
-            <button type="submit"
+            <button type="submit" data-confirm-title="Remove this book?" data-confirm-text="The book and its inventory row are deleted. This cannot be undone." data-confirm-label="Remove" data-confirm-danger="true" title="Delete this book permanently"
                     class="bg-[#B84A27] text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:bg-[#9C3D20] transition cursor-pointer">
                 Delete book
             </button>

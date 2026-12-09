@@ -1,0 +1,17 @@
+bin/
+obj/
+.git/
+.vs/
+node_modules/
+appsettings.Development.json
+secrets.json
+*.user
+.env
+.env.*
+!/.env.example
+*.pfx
+*.p12
+*.keystore
+tests/
+.cloud-attachments/
+.freebuff/

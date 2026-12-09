@@ -69,16 +69,14 @@ namespace AutoBooks.Services
         {
             var inventory = await _db.Inventories.Find(i => i.Id == inventoryId).FirstOrDefaultAsync();
 
-            if (inventory is null || totalCopies < 0 || totalCopies < inventory.OnLoanCount || minimumStockLevel < 0)
+            if (inventory is null || totalCopies < 1 || totalCopies > 999 || totalCopies < inventory.OnLoanCount || minimumStockLevel < 0)
             {
                 return false;
             }
 
-            var difference = totalCopies - inventory.TotalCopies;
-
             await _db.Inventories.UpdateOneAsync(i => i.Id == inventoryId, Builders<Inventory>.Update
                 .Set(i => i.TotalCopies, totalCopies)
-                .Inc(i => i.AvailableCount, difference)
+                .Set(i => i.AvailableCount, totalCopies - inventory.OnLoanCount)
                 .Set(i => i.MinimumStockLevel, minimumStockLevel)
                 .Set(i => i.ShelfLocation, (shelfLocation ?? string.Empty).Trim())
                 .Set(i => i.UpdatedAt, DateTime.UtcNow));

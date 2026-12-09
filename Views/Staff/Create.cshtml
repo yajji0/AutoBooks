@@ -20,7 +20,7 @@
     <form method="post" asp-controller="Staff" asp-action="Create" class="bg-white border border-stone-200/90 rounded-2xl p-6 space-y-4">
         @Html.AntiForgeryToken()
 
-        <div asp-validation-summary="ModelOnly" class="text-xs text-[#B84A27]"></div>
+        @await Html.PartialAsync("_Alerts")
 
         <div>
             <label asp-for="FullName" class="block text-sm font-medium text-stone-800 mb-1.5">Full name</label>

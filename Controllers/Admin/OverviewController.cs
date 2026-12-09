@@ -2,6 +2,7 @@ using AutoBooks.Data;
 using AutoBooks.Models;
 using AutoBooks.ViewModels.Admin;
 using Microsoft.AspNetCore.Mvc;
+using AutoBooks.Services;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using static AutoBooks.Services.UtcDate;
@@ -17,6 +18,7 @@ namespace AutoBooks.Controllers.Admin
         [HttpGet]
         public async Task<IActionResult> Index()
         {
+            await OverdueMarker.MarkIfDueAsync(Db);
             var now = DateTime.UtcNow;
 
             var inventory = await Db.Inventories.Find(_ => true).ToListAsync();

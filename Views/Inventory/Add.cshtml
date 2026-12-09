@@ -8,13 +8,7 @@
 
 
 <div class="space-y-6">
-    @if (TempData["InventoryMessage"] is string inventoryMessage)
-    {
-        <div class="bg-[#EAF1E6] border border-[#CFDDC8] text-[#2E4436] text-sm rounded-2xl px-6 py-3">
-            @inventoryMessage
-        </div>
-    }
-
+    
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Book inventory / Add books</p>
         <p>@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
@@ -22,7 +16,7 @@
 
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight">From delivery to discovery.</h1>
+            <h1 class="font-serif text-4xl font-normal text-stone-900 tracking-tight">Add books.</h1>
             <p class="text-sm text-stone-600 mt-1.5">
                 Record the catalog details, then set the shelf and how many copies came in.
             </p>
@@ -34,10 +28,9 @@
         </a>
     </div>
 
-    <form method="post" asp-controller="Inventory" asp-action="Add" class="space-y-6">
-        <input asp-for="Publisher" type="hidden" />
-        <input asp-for="Description" type="hidden" />
-        <div asp-validation-summary="All" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-6 py-3 empty:hidden"></div>
+    <form method="post" asp-controller="Inventory" asp-action="Add" class="space-y-6" id="add-book-form">
+        @await Html.PartialAsync("_Alerts")
+        <input type="hidden" asp-for="LookupFoundIsbn" />
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <section class="lg:col-span-8 bg-white border border-stone-200/90 rounded-2xl p-6 space-y-5">
@@ -47,60 +40,81 @@
                 </div>
 
                 <div>
-                    <label asp-for="Isbn" class="block text-xs font-medium text-stone-800 mb-1.5">ISBN</label>
+                    <label asp-for="Isbn" class="block text-xs font-medium text-stone-800 mb-1.5">ISBN @{ ViewData["Label"] = "ISBN"; }@await Html.PartialAsync("_HelpTip", "The 10 or 13 digit number near the barcode on the back cover. Dashes are okay. Example: 978-0-14-143951-8.")</label>
                     <div class="flex gap-2">
-                        <input asp-for="Isbn" autofocus placeholder="Enter 10 or 13 digit ISBN"
+                        <input asp-for="Isbn" autofocus placeholder="Enter 10 or 13 digit ISBN" required
                                class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                         <button type="button" id="lookup-isbn"
                                 class="bg-white border border-stone-200 text-stone-800 text-xs font-semibold px-4 py-2 rounded-xl hover:bg-stone-50 transition shrink-0">Look up</button>
                     </div>
                     <span asp-validation-for="Isbn" class="block text-[11px] text-[#B84A27] mt-1"></span>
                     <p class="text-[11px] text-stone-400 mt-1">Tip: a USB barcode scanner types the ISBN and presses Enter.</p>
+                    <p id="isbn-check" role="status" class="text-[11px] mt-1"></p>
                     <p id="lookup-status" class="lookup-status" role="status"></p>
                 </div>
 
                 <div>
                     <label asp-for="Title" class="block text-xs font-medium text-stone-800 mb-1.5">
-                        Title <span class="text-[#B84A27]">*</span>
+                        Title <span class="text-[#B84A27]">*</span> @{ ViewData["Label"] = "Title"; }@await Html.PartialAsync("_HelpTip", "The full title as printed on the cover.")
                     </label>
-                    <input asp-for="Title"
+                    <input asp-for="Title" required minlength="2" maxlength="200"
                            class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                     <span asp-validation-for="Title" class="block text-[11px] text-[#B84A27] mt-1"></span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
                     <div class="sm:col-span-7">
-                        <label asp-for="Authors" class="block text-xs font-medium text-stone-800 mb-1.5">Author(s)</label>
-                        <input asp-for="Authors" placeholder="Separate multiple authors with commas"
+                        <label asp-for="Authors" class="block text-xs font-medium text-stone-800 mb-1.5">Author(s) <span class="text-[#B84A27]">*</span> @{ ViewData["Label"] = "Authors"; }@await Html.PartialAsync("_HelpTip", "Separate several authors with commas.")</label>
+                        <input asp-for="Authors" placeholder="Separate multiple authors with commas" required maxlength="1000"
                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                     </div>
 
                     <div class="sm:col-span-5">
-                        <label asp-for="PublishedYear" class="block text-xs font-medium text-stone-800 mb-1.5">Published</label>
-                        <input asp-for="PublishedYear" type="number" min="0" max="2100"
+                        <label asp-for="PublishedYear" class="block text-xs font-medium text-stone-800 mb-1.5">Published @{ ViewData["Label"] = "PublishedYear"; }@await Html.PartialAsync("_HelpTip", "The year on the copyright page. Four digits.")</label>
+                        <input asp-for="PublishedYear" type="number" min="1450" max="2027" inputmode="numeric"
                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                        <label asp-for="Genre" class="block text-xs font-medium text-stone-800 mb-1.5">Genre</label>
-                        <input asp-for="Genre"
+                        <label asp-for="Genre" class="block text-xs font-medium text-stone-800 mb-1.5">Genre @{ ViewData["Label"] = "Genre"; }@await Html.PartialAsync("_HelpTip", "Pick from the list or type your own genre.")</label>
+                        <input asp-for="Genre" list="genre-list"
                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
-                    </div>
+                        <datalist id="genre-list">
+                            @foreach (var item in Model.Genres) { <option value="@item"></option> }
+                        </datalist>
+                                            </div>
 
                     <div>
-                        <label asp-for="Category" class="block text-xs font-medium text-stone-800 mb-1.5">Category</label>
-                        <input asp-for="Category"
+                        <label asp-for="Category" class="block text-xs font-medium text-stone-800 mb-1.5">Category @{ ViewData["Label"] = "Category"; }@await Html.PartialAsync("_HelpTip", "Pick from the list or type your own genre.")</label>
+                        <input asp-for="Category" list="category-list"
                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
-                    </div>
+                        <datalist id="category-list">
+                            @foreach (var item in Model.Categories) { <option value="@item"></option> }
+                        </datalist>
+                                            </div>
 
                     <div>
-                        <label asp-for="Language" class="block text-xs font-medium text-stone-800 mb-1.5">Language</label>
-                        <input asp-for="Language"
+                        <label asp-for="Language" class="block text-xs font-medium text-stone-800 mb-1.5">Language @{ ViewData["Label"] = "Language"; }@await Html.PartialAsync("_HelpTip", "Pick from the list or type your own. Use the language the book is written in.")</label>
+                        <input asp-for="Language" list="language-list"
                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
-                    </div>
+                        <datalist id="language-list">
+                            @foreach (var item in Model.Languages) { <option value="@item"></option> }
+                        </datalist>
+                                            </div>
                 </div>
+
+                <div>
+                    <label asp-for="Publisher" class="block text-xs font-medium text-stone-800 mb-1.5">Publisher @{ ViewData["Label"] = "Publisher"; }@await Html.PartialAsync("_HelpTip", "The company on the title page. Optional.")</label>
+                    <input asp-for="Publisher" maxlength="100" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                    <span asp-validation-for="Publisher" class="block text-[11px] text-[#B84A27] mt-1"></span>
+                </div>
+
+                <div>
+                    <label asp-for="Description" class="block text-xs font-medium text-stone-800 mb-1.5">Description @{ ViewData["Label"] = "Description"; }@await Html.PartialAsync("_HelpTip", "A short summary. Optional.")</label>
+                    <textarea asp-for="Description" rows="3" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]"></textarea>
+                                    </div>
 
                 <div class="pt-3 border-t border-stone-200/80 text-[11px]">
                     <p class="text-[#B84A27] font-medium">* Required fields</p>
@@ -113,30 +127,31 @@
 
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label asp-for="PageCount" class="block text-xs font-medium text-stone-800 mb-1.5">Pages</label>
-                            <input asp-for="PageCount" type="number" min="0"
+                            <label asp-for="PageCount" class="block text-xs font-medium text-stone-800 mb-1.5">Pages @{ ViewData["Label"] = "PageCount"; }@await Html.PartialAsync("_HelpTip", "The number of pages. Optional.")</label>
+                            <input asp-for="PageCount" type="number" min="1" max="10000" inputmode="numeric"
                                    class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                         </div>
 
                         <div>
                             <label asp-for="CopiesReceived" class="block text-xs font-medium text-stone-800 mb-1.5">
-                                Copies <span class="text-[#B84A27]">*</span>
+                                Copies <span class="text-[#B84A27]">*</span> @{ ViewData["Label"] = "CopiesReceived"; }@await Html.PartialAsync("_HelpTip", "How many physical copies you are adding right now, not the number already on the shelf.")
                             </label>
-                            <input asp-for="CopiesReceived" type="number" min="1"
+                            <input asp-for="CopiesReceived" type="number" min="1" max="999" required inputmode="numeric"
                                    class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                             <span asp-validation-for="CopiesReceived" class="block text-[11px] text-[#B84A27] mt-1"></span>
                         </div>
                     </div>
 
                     <div>
-                        <label asp-for="ShelfLocation" class="block text-xs font-medium text-stone-800 mb-1.5">Shelf location</label>
-                        <input asp-for="ShelfLocation" placeholder="e.g. FIC-02-C"
+                        <label asp-for="ShelfLocation" class="block text-xs font-medium text-stone-800 mb-1.5">Shelf location @{ ViewData["Label"] = "ShelfLocation"; }@await Html.PartialAsync("_HelpTip", "Where the book is kept. Example: FIC-02-C.")</label>
+                        <input asp-for="ShelfLocation" placeholder="e.g. FIC-02-C" maxlength="20" pattern="[A-Za-z0-9.\- ]*"
                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
+                        <span asp-validation-for="ShelfLocation" class="block text-[11px] text-[#B84A27] mt-1"></span>
                     </div>
 
                     <div>
-                        <label asp-for="CoverImageUrl" class="block text-xs font-medium text-stone-800 mb-1.5">Cover image URL</label>
-                        <input asp-for="CoverImageUrl" type="text" placeholder="Auto-filled from ISBN lookup"
+                        <label asp-for="CoverImageUrl" class="block text-xs font-medium text-stone-800 mb-1.5">Cover image URL @{ ViewData["Label"] = "CoverImageUrl"; }@await Html.PartialAsync("_HelpTip", "A link to the cover picture. It fills in after the ISBN lookup. Leave empty if unsure.")</label>
+                        <input asp-for="CoverImageUrl" type="url" maxlength="500" placeholder="Auto-filled from ISBN lookup"
                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                         <small class="text-[10px] text-stone-400">Auto-filled from the ISBN lookup</small>
                     </div>
@@ -162,30 +177,42 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const isbnInput = document.getElementById('Isbn');
-            const lookupBtn = document.getElementById('lookup-isbn');
-            const status = document.getElementById('lookup-status');
+            const isbnEl = document.getElementById('Isbn');
+            const lookupEl = document.getElementById('lookup-isbn');
+            const statusEl = document.getElementById('lookup-status');
             const submitLabel = document.getElementById('submit-label');
-            if (!(isbnInput instanceof HTMLInputElement) || !(lookupBtn instanceof HTMLButtonElement) || !status) return;
+            const formEl = document.getElementById('add-book-form');
+            if (!(isbnEl instanceof HTMLInputElement)) return;
+            if (!(lookupEl instanceof HTMLButtonElement)) return;
+            if (!(formEl instanceof HTMLFormElement)) return;
+            if (!statusEl) return;
+            const isbnInput = isbnEl;
+            const lookupBtn = lookupEl;
+            const status = statusEl;
+            const bookForm = formEl;
 
             const allFields = ['Title', 'Authors', 'PublishedYear', 'PageCount', 'Genre', 'Category', 'Language', 'CoverImageUrl', 'Publisher', 'Description'];
 
-            // Which input holds each metadata field. Publisher and description are saved silently.
-            const fieldInputs = {
-                title: 'Title',
-                authors: 'Authors',
-                publisher: 'Publisher',
-                year: 'PublishedYear',
-                pages: 'PageCount',
-                description: 'Description',
-                cover: 'CoverImageUrl',
-                language: 'Language',
-                genre: 'Genre'
-            };
+            const fieldInputs = new Map([
+                ['title', 'Title'],
+                ['authors', 'Authors'],
+                ['publisher', 'Publisher'],
+                ['year', 'PublishedYear'],
+                ['pages', 'PageCount'],
+                ['description', 'Description'],
+                ['cover', 'CoverImageUrl'],
+                ['language', 'Language'],
+                ['genre', 'Genre']
+            ]);
 
-            function setValue(id, value) {
+            function inputValue(id = '') {
                 const input = document.getElementById(id);
-                if (input instanceof HTMLInputElement) input.value = value === null || value === undefined ? '' : value;
+                return (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) ? input.value : '';
+            }
+
+            function setValue(id = '', value = '') {
+                const input = document.getElementById(id);
+                if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) input.value = value || '';
             }
 
             function clearHighlights() {
@@ -195,15 +222,16 @@
                 });
             }
 
-            function highlight(missing) {
+            function highlight(missing = ['']) {
                 missing.forEach(function (field) {
-                    const id = fieldInputs[field];
+                    if (field === 'genre' || field === 'category' || field === 'language' || field === 'description') return;
+                    const id = fieldInputs.get(field);
                     const input = id ? document.getElementById(id) : null;
                     if (input) input.classList.add('lookup-missing');
                 });
             }
 
-            function showStatus(text, warn) {
+            function showStatus(text = '', warn = false) {
                 status.textContent = text;
                 status.className = 'lookup-status ' + (warn ? 'lookup-status--warn' : 'lookup-status--info');
             }
@@ -234,6 +262,8 @@
 
                     clearHighlights();
                     if (data.isbn) isbnInput.value = data.isbn;
+                    const foundHidden = document.getElementById('LookupFoundIsbn');
+                    if (foundHidden instanceof HTMLInputElement) foundHidden.value = (data.found || data.isExisting) ? (isbnInput.value || '').replace(/[ \-]/g, '').toUpperCase() : '';
 
                     setValue('Title', data.title);
                     setValue('Authors', data.authors);
@@ -277,7 +307,8 @@
                     }
 
                     if (missing.length && !data.isExisting) {
-                        const firstMissing = document.getElementById(fieldInputs[missing[0]]);
+                        const firstMissingId = fieldInputs.get(missing[0]);
+                        const firstMissing = firstMissingId ? document.getElementById(firstMissingId) : null;
                         if (firstMissing instanceof HTMLInputElement) firstMissing.focus();
                     } else {
                         isbnInput.focus();
@@ -290,7 +321,83 @@
                 }
             }
 
-            lookupBtn.addEventListener('click', lookup);
+
+            var isbnCheck = document.getElementById('isbn-check');
+            const submitBtn = document.getElementById('submit-button');
+            function isbnValid(v = '') {
+                var s = (v || '').replace(/[ \-]/g, '').toUpperCase();
+                if (s.length === 10) {
+                    if (!/^\d{9}[\dX]$/.test(s)) return false;
+                    var sum = 0;
+                    for (var i = 0; i < 10; i++) sum += (s[i] === 'X' ? 10 : +s[i]) * (10 - i);
+                    return sum % 11 === 0;
+                }
+                if (s.length === 13) {
+                    if (!/^\d{13}$/.test(s)) return false;
+                    var sum13 = 0;
+                    for (var j = 0; j < 13; j++) sum13 += (+s[j]) * (j % 2 === 0 ? 1 : 3);
+                    return sum13 % 10 === 0;
+                }
+                return false;
+            }
+            function refresh() {
+                var v = isbnInput.value;
+                var ok = isbnValid(v);
+                if (isbnCheck) {
+                    isbnCheck.textContent = v.trim() ? (ok ? 'Valid ISBN' : (/[^0-9Xx \-]/.test(v) ? 'ISBN must be digits only, last digit may be X' : 'Check digit does not match')) : '';
+                    isbnCheck.style.color = ok ? '#3F5C48' : '#B84A27';
+                }
+                var bad = !ok || !inputValue('Title').trim() || !inputValue('Authors').trim();
+                if (submitBtn instanceof HTMLButtonElement) submitBtn.disabled = bad;
+                return ok;
+            }
+            isbnInput.addEventListener('input', function () {
+                const h = document.getElementById('LookupFoundIsbn');
+                if (h instanceof HTMLInputElement && (isbnInput.value || '').replace(/[ \-]/g, '').toUpperCase() !== h.value) h.value = '';
+                refresh();
+            });
+            bookForm.addEventListener('input', refresh);
+            refresh();
+
+            lookupBtn.addEventListener('click', function(){ lookup(); });
+
+
+            bookForm.addEventListener('submit', function (e) {
+                var title = inputValue('Title').trim();
+                var authors = inputValue('Authors').trim();
+                if (!title || !authors) { e.preventDefault(); return; }
+                var foundIsbn = inputValue('LookupFoundIsbn').toUpperCase();
+                var currentIsbn = (isbnInput.value || '').replace(/[ \-]/g, '').toUpperCase();
+                if (foundIsbn && foundIsbn === currentIsbn) return;
+                e.preventDefault();
+                const dlg = document.getElementById('confirm-dialog');
+                if (!(dlg instanceof HTMLDialogElement)) { bookForm.submit(); return; }
+                const confirmTitle = document.getElementById('confirm-title');
+                const confirmText = document.getElementById('confirm-text');
+                const ok = document.getElementById('confirm-ok');
+                const confirmCancel = document.getElementById('confirm-cancel');
+                if (confirmTitle) confirmTitle.textContent = 'This book was not found online.';
+                if (confirmText) confirmText.textContent = 'Check that the title, author, and ISBN match the physical book.';
+                if (ok) {
+                    ok.textContent = 'Yes, they match. Save';
+                    ok.className = 'text-white text-xs font-semibold px-4 py-2 rounded-lg transition cursor-pointer bg-[#3F5C48] hover:bg-[#334937]';
+                }
+                dlg.showModal();
+                if (confirmCancel) confirmCancel.focus();
+            });
+            document.addEventListener('click', function (ev) {
+                if (!(ev.target instanceof HTMLElement)) return;
+                const target = ev.target;
+                const titleEl = document.getElementById('confirm-title');
+                const formToSubmit = bookForm;
+                if (target.id === 'confirm-ok' && formToSubmit instanceof HTMLFormElement && titleEl && titleEl.textContent && titleEl.textContent.indexOf('not found online') === 0) {
+                    ev.stopPropagation();
+                    ev.preventDefault();
+                    const dlg2 = document.getElementById('confirm-dialog');
+                    if (dlg2 instanceof HTMLDialogElement) dlg2.close();
+                    setTimeout(function () { formToSubmit.submit(); }, 0);
+                }
+            }, true);
 
             isbnInput.addEventListener('keydown', function (e) {
                 if (e.key === 'Enter') {
