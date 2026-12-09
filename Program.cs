@@ -19,6 +19,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews(options =>
 {
     options.ModelBinderProviders.Insert(0, new ObjectIdModelBinderProvider());
+
+    // Optional text boxes (cover, shelf, publisher, description) must not be treated as required.
+    // Without this, an empty optional field silently makes ModelState invalid and the save fails.
+    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
 });
 
 builder.Services
@@ -41,12 +45,23 @@ builder.Services
                 {
                     await RejectAsync(context);
                     return;
-                }
+                }           
 
                 var db = context.HttpContext.RequestServices.GetRequiredService<MongoDBContext>();
                 var staff = await db.Users.Find(u => u.Id == staffId).FirstOrDefaultAsync();
 
                 if (staff is null || !string.Equals(staff.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                {
+                    await RejectAsync(context);
+                    return;
+                }
+
+                // A password reset or change gives the staff row a new stamp.
+                // An old cookie then stops working.
+                if (!string.Equals(
+                        staff.SessionStamp ?? string.Empty,
+                        context.Principal!.FindFirst("session_stamp")?.Value ?? string.Empty,
+                        StringComparison.Ordinal))
                 {
                     await RejectAsync(context);
                     return;
@@ -102,12 +117,32 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<MongoDBContext>();
     await SeedData.EnsureSeededAsync(db);
     await SeedData.EnsureAuditSeededAsync(db);
+
+    // The unique student ID index can only be made once duplicate rows are merged.
+    if ((await BorrowerIdentity.FindDuplicatesAsync(db)).Count == 0)
+    {
+        await BorrowerIdentity.TryEnsureUniqueIndexAsync(db);
+    }
+    else
+    {
+        Console.WriteLine("Duplicate borrower student IDs found. Run: dotnet run -- borrowers-duplicates");
+    }
 }
 
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
 }
+
+// Basic safety headers. Shortcut: no Content-Security-Policy, because the views
+// use inline styles; add one when the inline styles are moved to CSS files.
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    await next();
+});
 
 app.UseHttpsRedirection();
 app.UseRouting();
@@ -147,6 +182,52 @@ app.MapControllerRoute(
     name: "Home Page",
     pattern: "{controller=Discover}/{action=Index}/{id?}")
     .WithStaticAssets();
+
+if (args.Length >= 1 && (args[0] == "borrowers-duplicates" || args[0] == "borrowers-merge"))
+{
+    var db = app.Services.GetRequiredService<MongoDBContext>();
+    var groups = await BorrowerIdentity.FindDuplicatesAsync(db);
+
+    if (args[0] == "borrowers-duplicates")
+    {
+        if (groups.Count == 0)
+        {
+            Console.WriteLine("No duplicate borrower student IDs.");
+        }
+
+        foreach (var group in groups)
+        {
+            Console.WriteLine($"Student ID {group.StudentId}: {group.Records.Count} records. Keep {group.Records[0].Id}");
+
+            foreach (var borrower in group.Records)
+            {
+                Console.WriteLine($"  {borrower.Id} | {borrower.FullName} | contact: {borrower.Contact} | course: {borrower.Course} | created {borrower.CreatedAt:yyyy-MM-dd HH:mm}");
+            }
+        }
+
+        return;
+    }
+
+    if (args.Length < 2 || args[1] != "--confirm")
+    {
+        Console.WriteLine("Add --confirm to merge. Run borrowers-duplicates first and check the list.");
+        return;
+    }
+
+    foreach (var group in groups)
+    {
+        await BorrowerIdentity.MergeAsync(db, group, "System cleanup");
+        Console.WriteLine($"Merged student ID {group.StudentId} ({group.Records.Count} records).");
+    }
+
+    var indexed = await BorrowerIdentity.TryEnsureUniqueIndexAsync(db);
+    Console.WriteLine(indexed
+        ? "The unique student ID index is in place."
+        : "The unique index was not created. Check the MongoDB log.");
+
+    return;
+}
+
 // Last-admin recovery for a forgotten password:
 //   dotnet run -- reset-admin-password <email>
 // Prints a new temporary password and forces a change at the next sign-in.
@@ -173,6 +254,7 @@ if (args.Length >= 2 && string.Equals(args[0], "reset-admin-password", StringCom
             Builders<StaffUser>.Update
                 .Set(u => u.PasswordHash, admin.PasswordHash)
                 .Set(u => u.MustChangePassword, true)
+                .Set(u => u.SessionStamp, Guid.NewGuid().ToString("N"))
                 .Set(u => u.UpdatedAt, DateTime.UtcNow));
 
         Console.WriteLine($"Temporary password for {admin.Email}: {password}");
