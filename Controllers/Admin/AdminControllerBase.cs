@@ -9,7 +9,6 @@ using System.Security.Claims;
 
 namespace AutoBooks.Controllers.Admin
 {
-    // Both roles can use this base. Put [Authorize(Roles = StaffRoles.Admin)] on admin-only actions.
     [Authorize(Roles = StaffRoles.Staff)]
     public abstract class AdminControllerBase : Controller
     {

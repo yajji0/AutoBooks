@@ -18,8 +18,6 @@ namespace AutoBooks.Controllers.Admin
         [Authorize(Roles = StaffRoles.Admin)]
         public async Task<IActionResult> Index()
         {
-            // A fresh database has no settings row. Use the policy defaults so the
-            // form never shows, or saves, zeros.
             var policy = await Db.Settings.Find(s => s.Id == "library_policy").FirstOrDefaultAsync()
                 ?? await LibraryPolicy.GetAsync(Db);
 

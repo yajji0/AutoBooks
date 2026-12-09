@@ -11,7 +11,6 @@ using System.Security.Claims;
 
 namespace AutoBooks.Controllers.Admin
 {
-    // Staff accounts are an admin-only job: creating logins, changing roles, blocking people.
     [Authorize(Roles = StaffRoles.Admin)]
     public class StaffController : AdminControllerBase
     {
@@ -122,7 +121,6 @@ namespace AutoBooks.Controllers.Admin
             return RedirectToAction(nameof(Index));
         }
 
-        // Gives a staff member a new temporary password. They must change it at the next sign-in.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(string id)
@@ -153,7 +151,6 @@ namespace AutoBooks.Controllers.Admin
                 Builders<StaffUser>.Update
                     .Set(u => u.PasswordHash, staff.PasswordHash)
                     .Set(u => u.MustChangePassword, true)
-                    // New stamp so the staff member's old sessions are signed out.
                     .Set(u => u.SessionStamp, Guid.NewGuid().ToString("N"))
                     .Set(u => u.UpdatedAt, DateTime.UtcNow));
 

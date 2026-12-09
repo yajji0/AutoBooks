@@ -43,13 +43,9 @@ public class CheckoutViewModel
     public string FullName { get; set; } = string.Empty;
     public string Course { get; set; } = string.Empty;
     public string Contact { get; set; } = string.Empty;
-
-    // Set when the posted student ID is already saved, so the page can show it beside the form.
     public string ExistingName { get; set; } = string.Empty;
     public string ExistingContact { get; set; } = string.Empty;
     public string ExistingCourse { get; set; } = string.Empty;
-
-    // "keep" or "update" from the duplicate panel. Empty on the first submit.
     public string DuplicateChoice { get; set; } = string.Empty;
 }
 

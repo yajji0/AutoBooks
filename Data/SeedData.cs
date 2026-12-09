@@ -6,7 +6,6 @@ namespace AutoBooks.Data
 {
     public static class SeedData
     {
-        // Only seeds when the catalogue is completely empty.
         public static async Task EnsureSeededAsync(MongoDBContext db)
         {
             var bookCount = await db.Books.CountDocumentsAsync(FilterDefinition<Book>.Empty);
@@ -30,7 +29,6 @@ namespace AutoBooks.Data
 
             await db.Books.InsertManyAsync(books);
 
-            // 11 copies across the 5 titles.
             var copies = new[] { 3, 2, 3, 2, 1 };
             var shelves = new[] { "FIC-01-A", "NF-02-B", "HIS-03-C", "FIC-01-B", "PSY-04-A" };
             var inventories = new List<Inventory>();
@@ -54,7 +52,6 @@ namespace AutoBooks.Data
             await db.Inventories.InsertManyAsync(inventories);
         }
 
-        // Seeds about 10 clearly-marked sample audit entries, only when the log is empty.
         public static async Task EnsureAuditSeededAsync(MongoDBContext db)
         {
             var existing = await db.AuditLogs.CountDocumentsAsync(FilterDefinition<AuditLog>.Empty);

@@ -34,10 +34,6 @@ namespace AutoBooks.Services
         public int ExistingTotalCopies { get; set; }
     }
 
-    /// <summary>
-    /// Looks up book metadata by ISBN: the catalogue first, then Open Library, then Google Books.
-    /// Every network call has a short timeout and is wrapped so a failing source never breaks the page.
-    /// </summary>
     public class BookLookupService
     {
         public const string PlaceholderCover = "/media/book-placeholder.svg";
@@ -56,7 +52,6 @@ namespace AutoBooks.Services
             _db = db;
         }
 
-        /// <summary>Turns an ISBN-10 or ISBN-13 with dashes/spaces into a 13 digit ISBN. Empty when invalid.</summary>
         public static string NormalizeIsbn(string? isbn)
         {
             if (string.IsNullOrWhiteSpace(isbn))
@@ -163,7 +158,6 @@ namespace AutoBooks.Services
                 Merge(result, openLibrary, "openlibrary");
             }
 
-            // 3. Google Books, only when something is still missing.
             if (Fields.Any(field => !HasValue(result, field)))
             {
                 var googleBooks = await FetchGoogleBooksAsync(isbn13);
@@ -338,7 +332,6 @@ namespace AutoBooks.Services
 
                 if (book.TryGetProperty("subjects", out var subjects) && subjects.ValueKind == JsonValueKind.Array)
                 {
-                    // Subject lists carry shelves and series too, so keep the first plain one.
                     result.Genre = subjects.EnumerateArray()
                         .Select(x => ReadString(x, "name"))
                         .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)
@@ -352,12 +345,10 @@ namespace AutoBooks.Services
             }
             catch
             {
-                // A broken source should never break the lookup.
                 return null;
             }
         }
 
-        // ?default=false makes a missing cover answer 404 instead of a blank image.
         private async Task<string?> OpenLibraryCoverAsync(string isbn13)
         {
             try

@@ -4,7 +4,6 @@ namespace AutoBooks.Services;
 
 public static class TemporaryPassword
 {
-    // 12 characters, letters and digits only. No 0, O, 1, l or I.
     private const string Alphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     public static string Create()

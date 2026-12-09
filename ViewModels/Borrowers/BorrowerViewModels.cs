@@ -42,13 +42,9 @@ public class BorrowerFormViewModel
     public string Course { get; set; } = string.Empty;
     public string Contact { get; set; } = string.Empty;
     public string Status { get; set; } = "Active";
-
-    // Set when the posted student ID is already saved, so the page can show it beside the form.
     public string ExistingName { get; set; } = string.Empty;
     public string ExistingContact { get; set; } = string.Empty;
     public string ExistingCourse { get; set; } = string.Empty;
-
-    // "keep" or "update" from the duplicate panel. Empty on the first submit.
     public string Action { get; set; } = string.Empty;
 }
 

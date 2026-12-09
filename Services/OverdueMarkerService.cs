@@ -4,7 +4,6 @@ using MongoDB.Driver;
 
 namespace AutoBooks.Services
 {
-    // Marks active loans past their due date as "overdue". Runs once a day.
     public class OverdueMarkerService : BackgroundService
     {
         private readonly IServiceProvider _services;

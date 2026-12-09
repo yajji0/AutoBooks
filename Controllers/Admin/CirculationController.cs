@@ -133,7 +133,6 @@ namespace AutoBooks.Controllers.Admin
         public async Task<IActionResult> Checkout(CheckoutViewModel model)
         {
             model.StudentId = BorrowerIdentity.Normalize(model.StudentId);
-            // Keeps a trailing X on ISBN-10, then turns it into a 13 digit ISBN.
             model.Isbn = BookLookupService.NormalizeIsbn(model.Isbn);
 
             if (string.IsNullOrWhiteSpace(model.StudentId))
@@ -210,7 +209,6 @@ namespace AutoBooks.Controllers.Admin
                 }
                 catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
                 {
-                    // Another desk saved the same student at the same time.
                     borrower = await BorrowerIdentity.FindAsync(Db, model.StudentId);
 
                     if (borrower is null)
@@ -311,7 +309,6 @@ namespace AutoBooks.Controllers.Admin
             }
             catch (Exception ex)
             {
-                // No loan row exists, so put the copy back on the shelf.
                 await _inventory.ReturnAsync(inventory.Id);
                 _logger.LogError(ex, "Saving the loan for book {BookId} failed.", book.Id);
                 ModelState.AddModelError(string.Empty, "The loan could not be saved. The copy is back on the shelf. Please try again.");
@@ -372,8 +369,7 @@ namespace AutoBooks.Controllers.Admin
                 .Set(l => l.FineAmount, fine)
                 .Set(l => l.ReturnedByStaff, StaffName));
 
-            // A checkout can block a borrower for overdue books. Clear the block
-            // once nothing is overdue.
+
             var stillOverdue = await Db.Loans.Find(Builders<Loan>.Filter.And(
                     Builders<Loan>.Filter.Eq(l => l.BorrowerId, loan.BorrowerId),
                     Builders<Loan>.Filter.Eq(l => l.ReturnedAt, (DateTime?)null),

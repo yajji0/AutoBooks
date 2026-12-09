@@ -2,8 +2,6 @@ using System.Collections.Concurrent;
 
 namespace AutoBooks.Services;
 
-// In-memory failed-login counter. Shortcut: it resets when the app restarts and is
-// per server process; move it to a shared store if the app runs on more than one server.
 public static class LoginThrottle
 {
     private const int MaxAttempts = 10;
@@ -35,7 +33,6 @@ public static class LoginThrottle
             _ => (1, now),
             (_, entry) => now - entry.First > Window ? (1, now) : (entry.Count + 1, entry.First));
 
-        // Old entries would stay in memory forever. Clear them now and then.
         if (Interlocked.Increment(ref _failuresSincePrune) >= 100)
         {
             Interlocked.Exchange(ref _failuresSincePrune, 0);

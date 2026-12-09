@@ -37,8 +37,7 @@ namespace AutoBooks.Controllers.Admin
                 Page = page < 1 ? 1 : page
             };
 
-            // Search the books in the database, then keep only the inventory rows
-            // for those books and the chosen stock status.
+
             var bookFilter = Builders<Book>.Filter.Empty;
 
             if (!string.IsNullOrEmpty(model.Search))
@@ -89,7 +88,6 @@ namespace AutoBooks.Controllers.Admin
 
             model.TotalCount = rows.Count;
 
-            // After a delete the current page can be empty: fall back to the last page that has rows.
             if (model.TotalPages > 0 && model.Page > model.TotalPages)
             {
                 model.Page = model.TotalPages;
@@ -140,7 +138,6 @@ namespace AutoBooks.Controllers.Admin
 
             try
             {
-                // A book with the same ISBN is never created twice: the copies go onto it.
                 var book = string.IsNullOrEmpty(isbn)
                     ? null
                     : await Db.Books
@@ -188,7 +185,6 @@ namespace AutoBooks.Controllers.Admin
                     ? $"Book saved. {model.CopiesReceived} copies added to \"{book.Title}\", which was already in the catalogue."
                     : $"Book saved. {model.CopiesReceived} copies of \"{book.Title}\" added.";
 
-                // Straight back to the form, ISBN focused, so the next scanned book can go in.
                 return RedirectToAction(nameof(Add));
             }
             catch (Exception ex)
@@ -289,7 +285,6 @@ namespace AutoBooks.Controllers.Admin
                 return NotFound();
             }
 
-            // The form only posts stock fields, so keep the book details for the page and the audit.
             var book = await Db.Books.Find(b => b.Id == inventory.BookId).FirstOrDefaultAsync();
 
             if (book is not null)
@@ -440,7 +435,6 @@ namespace AutoBooks.Controllers.Admin
             return RedirectToBack(returnUrl);
         }
 
-        // Only follow a local list URL. Anything else goes to the default inventory list.
         private IActionResult RedirectToBack(string? returnUrl)
         {
             return !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)

@@ -28,7 +28,6 @@ namespace AutoBooks.Controllers.Admin
             var bookLookup = books.ToDictionary(b => b.Id);
             var borrowerLookup = borrowers.ToDictionary(b => b.Id);
 
-            // Due dates are stored as UTC; compare them as UTC so the count is stable across time zones.
             var overdue = activeLoans
                 .Where(l => AsUtc(l.DueAt) < now)
                 .OrderBy(l => AsUtc(l.DueAt))

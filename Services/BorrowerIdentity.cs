@@ -10,7 +10,6 @@ public record BorrowerDuplicateGroup(string StudentId, IReadOnlyList<Borrower> R
 
 public record BorrowerMergePlan(ObjectId KeepId, Borrower Keep, Borrower Latest, IReadOnlyList<ObjectId> RemoveIds);
 
-// A student ID is the one identity of a borrower: trimmed, upper case, unique.
 public static class BorrowerIdentity
 {
     public static string Normalize(string? studentId) =>
@@ -29,7 +28,6 @@ public static class BorrowerIdentity
         return await db.Borrowers.Find(Builders<Borrower>.Filter.Regex(b => b.StudentId, rx)).FirstOrDefaultAsync();
     }
 
-    // Groups of borrowers that share one normalised student ID. Oldest record first.
     public static async Task<List<BorrowerDuplicateGroup>> FindDuplicatesAsync(MongoDBContext db)
     {
         var all = await db.Borrowers.Find(FilterDefinition<Borrower>.Empty).ToListAsync();
@@ -55,9 +53,7 @@ public static class BorrowerIdentity
                 {
                     Name = "studentId_unique",
                     Unique = true,
-                    // Case-insensitive, so "s123" and "S123" are the same student.
                     Collation = new Collation("en", strength: CollationStrength.Secondary),
-                    // Legacy rows with no student ID must not block the index.
                     PartialFilterExpression = Builders<Borrower>.Filter.Gt(b => b.StudentId, string.Empty)
                 }));
 
@@ -69,7 +65,6 @@ public static class BorrowerIdentity
         }
     }
 
-    // The oldest record stays. Every other record goes, and its loans move to the kept one.
     public static BorrowerMergePlan Plan(BorrowerDuplicateGroup group)
     {
         var keep = group.Records[0];
@@ -79,7 +74,6 @@ public static class BorrowerIdentity
         return new BorrowerMergePlan(keep.Id, keep, latest, removeIds);
     }
 
-    // Merges one group into its oldest record. The newest contact and course win.
     public static async Task MergeAsync(MongoDBContext db, BorrowerDuplicateGroup group, string actor)
     {
         var plan = Plan(group);

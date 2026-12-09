@@ -147,7 +147,6 @@ namespace AutoBooks.Controllers.Admin
             }
             catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
             {
-                // Two staff saved the same ID at the same time. The unique index caught it.
                 var saved = await BorrowerIdentity.FindAsync(Db, model.StudentId);
 
                 if (saved is not null)

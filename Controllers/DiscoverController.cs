@@ -8,7 +8,6 @@ using System.Text.RegularExpressions;
 
 namespace AutoBooks.Controllers
 {
-    // Public catalogue. No login required.
     public class DiscoverController : Controller
     {
         private readonly MongoDBContext _db;
@@ -75,8 +74,7 @@ namespace AutoBooks.Controllers
                 ? Builders<Book>.Filter.Empty
                 : Builders<Book>.Filter.And(filters);
 
-            // Count, sort and page in the database. The collation keeps title
-            // sorting case-insensitive, as it was in memory.
+  
             model.TotalCount = (int)await _db.Books.CountDocumentsAsync(filter);
             model.Page = page < 1 ? 1 : page;
 
