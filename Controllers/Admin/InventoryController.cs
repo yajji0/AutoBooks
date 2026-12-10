@@ -4,6 +4,7 @@ using AutoBooks.Services;
 using AutoBooks.ViewModels.Admin;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using System.Text.RegularExpressions;
@@ -15,20 +16,23 @@ namespace AutoBooks.Controllers.Admin
         private readonly InventoryService _inventory;
         private readonly BookLookupService _lookup;
         private readonly ILogger<InventoryController> _logger;
+        private readonly FormTokenService _tokens;
 
         public InventoryController(
             MongoDBContext db,
             InventoryService inventory,
             BookLookupService lookup,
-            ILogger<InventoryController> logger) : base(db)
+            ILogger<InventoryController> logger, FormTokenService tokens) : base(db)
         {
             _inventory = inventory;
             _lookup = lookup;
             _logger = logger;
+            _tokens = tokens;
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? search, string? availability, int page = 1)
+        [EnableRateLimiting("staff-search")]
+        public async Task<IActionResult> Index(string? search, string? availability, string? show, int page = 1)
         {
             // Old status links: available -> onshelf, out -> out (only when availability is not set).
             if (string.IsNullOrWhiteSpace(availability))
@@ -45,9 +49,10 @@ namespace AutoBooks.Controllers.Admin
 
             var model = new InventoryListViewModel
             {
-                Search = search?.Trim() ?? string.Empty,
+                Search = SearchLimits.Cap(search),
                 AvailabilityFilter = InventoryAvailability.Normalize(availability),
-                Page = page < 1 ? 1 : page
+                Show = ArchiveView.Normalize(show),
+                Page = SearchLimits.CapPage(page)
             };
 
 
@@ -62,8 +67,18 @@ namespace AutoBooks.Controllers.Admin
                     Builders<Book>.Filter.AnyStringIn(b => b.Authors, pattern));
             }
 
+            // Hide archived by default; Show=archived/all for the dropdown.
+            if (model.Show == ArchiveView.Active)
+                bookFilter &= Builders<Book>.Filter.Ne(b => b.IsArchived, true);
+            else if (model.Show == ArchiveView.Archived)
+                bookFilter &= Builders<Book>.Filter.Eq(b => b.IsArchived, true);
+
             var books = await Db.Books.Find(bookFilter).ToListAsync();
             var inventoryFilter = Builders<Inventory>.Filter.In(i => i.BookId, books.Select(b => b.Id));
+            if (model.Show == ArchiveView.Active)
+                inventoryFilter &= Builders<Inventory>.Filter.Ne(i => i.IsArchived, true);
+            else if (model.Show == ArchiveView.Archived)
+                inventoryFilter &= Builders<Inventory>.Filter.Eq(i => i.IsArchived, true);
 
             inventoryFilter &= InventoryAvailability.FilterFor(model.AvailabilityFilter);
 
@@ -84,6 +99,8 @@ namespace AutoBooks.Controllers.Admin
                         Isbn13 = book?.Isbn13 ?? string.Empty,
                         Genre = book?.Genre ?? string.Empty,
                         ShelfLocation = i.ShelfLocation,
+                        IsArchived = i.IsArchived || (book?.IsArchived ?? false),
+                        ArchiveReason = book?.ArchiveReason,
                         AvailableCount = i.AvailableCount,
                         OnLoanCount = i.OnLoanCount,
                         TotalCopies = i.TotalCopies,
@@ -105,7 +122,10 @@ namespace AutoBooks.Controllers.Admin
                 .Take(model.PageSize)
                 .ToList();
 
-            return View(model);
+            foreach (var row in model.Rows)
+                row.FormToken = await _tokens.IssueAsync();
+
+            return await PartialHelper.PartialOrView(this, "_InventoryResults", model);
         }
 
 
@@ -139,7 +159,8 @@ namespace AutoBooks.Controllers.Admin
             {
                 Genres = genres,
                 Categories = categories,
-                Languages = languages
+                Languages = languages,
+                FormToken = await _tokens.IssueAsync()
             };
             return View(model);
         }
@@ -148,6 +169,13 @@ namespace AutoBooks.Controllers.Admin
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Add(AddBooksViewModel model)
         {
+            if (!await _tokens.TryConsumeAsync(model.FormToken))
+            {
+                TempData["InventoryMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Add));
+            }
+            model.FormToken = await _tokens.IssueAsync();
+
             model.Title = BookFormValidator.Collapse(model.Title);
             model.Authors = BookFormValidator.Collapse(model.Authors);
             model.Publisher = BookFormValidator.Collapse(model.Publisher);
@@ -205,6 +233,28 @@ namespace AutoBooks.Controllers.Admin
 
                 var existing = book is not null;
 
+                if (book is not null && book.IsArchived && !model.RestoreArchived)
+                {
+                    model.ArchivedHint = $"This ISBN belongs to an archived book: \"{book.Title}\".";
+                    var (g2, c2, l2) = await WordSuggestionsAsync();
+                    model.Genres = g2; model.Categories = c2; model.Languages = l2;
+                    ModelState.AddModelError(nameof(model.Isbn), "This ISBN is an archived book. Choose \"Restore the archived book\" to bring it back.");
+                    return View(model);
+                }
+
+                if (book is not null && book.IsArchived && model.RestoreArchived)
+                {
+                    var oldTitle = book.Title;
+                    await Db.Books.UpdateOneAsync(b => b.Id == book.Id, Builders<Book>.Update
+                        .Set(b => b.IsArchived, false).Set(b => b.ArchivedAt, (DateTime?)null)
+                        .Set(b => b.ArchivedBy, (string?)null).Set(b => b.ArchiveReason, (string?)null)
+                        .Set(b => b.UpdatedAt, now));
+                    await Db.Inventories.UpdateManyAsync(i => i.BookId == book.Id, Builders<Inventory>.Update
+                        .Set(i => i.IsArchived, false).Set(i => i.ArchivedAt, (DateTime?)null)
+                        .Set(i => i.ArchivedBy, (string?)null).Set(i => i.ArchiveReason, (string?)null));
+                    await WriteAuditAsync(AuditActions.Restore, AuditEntities.Book, book.Id, $"\"{oldTitle}\" restored");
+                }
+
                 if (book is null)
                 {
                     book = new Book
@@ -248,13 +298,16 @@ namespace AutoBooks.Controllers.Admin
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Adding book \"{Title}\" (ISBN {Isbn}) failed.", model.Title, entered);
-                ModelState.AddModelError(string.Empty, "The book could not be saved. Please try again.");
+                var reference = "AB-" + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant();
+                _logger.LogError(ex, "Adding book \"{Title}\" (ISBN {Isbn}) failed. Reference: {Reference}", model.Title, entered, reference);
+                ModelState.AddModelError(string.Empty, $"Could not save the book. The database did not respond. Please try again. Reference: {reference}");
+                model.FormToken = await _tokens.IssueAsync();
                 return View(model);
             }
         }
 
         [HttpGet]
+        [EnableRateLimiting("isbn-lookup")]
         public async Task<IActionResult> LookupIsbn(string isbn)
         {
             if (!IsbnValidator.IsValid(isbn))
@@ -288,7 +341,8 @@ namespace AutoBooks.Controllers.Admin
                 result.Found,
                 result.Message,
                 result.IsExisting,
-                result.ExistingTotalCopies
+                result.ExistingTotalCopies,
+                IsArchived = !string.IsNullOrEmpty(result.Isbn13) && await Db.Books.Find(b => b.Isbn13 == result.Isbn13 && b.IsArchived).AnyAsync()
             });
         }
 
@@ -318,6 +372,7 @@ namespace AutoBooks.Controllers.Admin
 
             return View(new InventoryEditViewModel
             {
+                FormToken = await _tokens.IssueAsync(),
                 InventoryId = inventory.Id,
                 BookId = book.Id,
                 Title = book.Title,
@@ -343,6 +398,13 @@ namespace AutoBooks.Controllers.Admin
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(InventoryEditViewModel model)
         {
+            if (!await _tokens.TryConsumeAsync(model.FormToken))
+            {
+                TempData["InventoryMessage"] = "This was already done.";
+                return RedirectToBack(model.ReturnUrl);
+            }
+            model.FormToken = await _tokens.IssueAsync();
+
             var inventory = await Db.Inventories.Find(i => i.Id == model.InventoryId).FirstOrDefaultAsync();
 
             if (inventory is null)
@@ -419,8 +481,10 @@ namespace AutoBooks.Controllers.Admin
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Updating stock for inventory {InventoryId} failed.", inventory.Id);
-                ModelState.AddModelError(string.Empty, "The stock change could not be saved. Please try again.");
+                var reference = "AB-" + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant();
+                _logger.LogError(ex, "Updating stock for inventory {InventoryId} failed. Reference: {Reference}", inventory.Id, reference);
+                ModelState.AddModelError(string.Empty, $"Could not save the stock. The database did not respond. Please try again. Reference: {reference}");
+                model.FormToken = await _tokens.IssueAsync();
                 return View(model);
             }
 
@@ -431,7 +495,7 @@ namespace AutoBooks.Controllers.Admin
 
         [HttpGet]
         [Authorize(Roles = StaffRoles.Admin)]
-        public async Task<IActionResult> Delete(string id, string? returnUrl)
+        public async Task<IActionResult> Archive(string id, string? returnUrl)
         {
             if (!ObjectId.TryParse(id, out var inventoryId))
             {
@@ -452,7 +516,9 @@ namespace AutoBooks.Controllers.Admin
                 return NotFound();
             }
 
-            return View(new InventoryDeleteViewModel
+            ViewData["FormToken"] = await _tokens.IssueAsync();
+
+            return View("Archive", new InventoryArchiveViewModel
             {
                 InventoryId = inventory.Id,
                 BookId = book.Id,
@@ -470,8 +536,14 @@ namespace AutoBooks.Controllers.Admin
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = StaffRoles.Admin)]
-        public async Task<IActionResult> DeleteConfirmed(string id, string? returnUrl)
+        public async Task<IActionResult> ArchiveConfirmed(string id, string? returnUrl, string? formToken, string? archiveReason)
         {
+            if (!await _tokens.TryConsumeAsync(formToken))
+            {
+                TempData["InventoryMessage"] = "This was already done.";
+                return RedirectToBack(returnUrl);
+            }
+
             if (!ObjectId.TryParse(id, out var inventoryId))
             {
                 return NotFound();
@@ -494,30 +566,81 @@ namespace AutoBooks.Controllers.Admin
             if (await CountActiveLoansAsync(book.Id) > 0)
             {
                 TempData["InventoryMessage"] = $"\"{book.Title}\" still has copies on loan. Take them back first.";
-
                 return RedirectToBack(returnUrl);
             }
+
+            var reason = string.IsNullOrWhiteSpace(archiveReason) ? null : archiveReason.Trim();
 
             try
             {
-                await Db.Inventories.DeleteManyAsync(i => i.BookId == book.Id);
-                await Db.Books.DeleteOneAsync(b => b.Id == book.Id);
+                var now = DateTime.UtcNow;
+                await Db.Inventories.UpdateManyAsync(i => i.BookId == book.Id, Builders<Inventory>.Update
+                    .Set(i => i.IsArchived, true).Set(i => i.ArchivedAt, now)
+                    .Set(i => i.ArchivedBy, StaffName).Set(i => i.ArchiveReason, reason));
+                await Db.Books.UpdateOneAsync(b => b.Id == book.Id, Builders<Book>.Update
+                    .Set(b => b.IsArchived, true).Set(b => b.ArchivedAt, now)
+                    .Set(b => b.ArchivedBy, StaffName).Set(b => b.ArchiveReason, reason)
+                    .Set(b => b.UpdatedAt, now));
 
                 await WriteAuditAsync(
-                    AuditActions.Delete,
+                    AuditActions.Archive,
                     AuditEntities.Book,
                     book.Id,
-                    $"\"{book.Title}\" removed with {inventory.TotalCopies} copies");
+                    $"\"{book.Title}\" archived with {inventory.TotalCopies} copies" + (reason is null ? string.Empty : $" (reason: {reason})"));
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Deleting book {BookId} failed.", book.Id);
-                TempData["InventoryMessage"] = $"\"{book.Title}\" could not be deleted. Please try again.";
-
+                _logger.LogError(ex, "Archiving book {BookId} failed.", book.Id);
+                TempData["InventoryMessage"] = $"\"{book.Title}\" could not be archived. Please try again.";
                 return RedirectToBack(returnUrl);
             }
 
-            TempData["InventoryMessage"] = $"\"{book.Title}\" was removed from the catalogue.";
+            TempData["InventoryMessage"] = $"\"{book.Title}\" archived. It is hidden and can be restored.";
+
+            return RedirectToBack(returnUrl);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = StaffRoles.Admin)]
+        public async Task<IActionResult> Restore(string id, string? returnUrl, string? formToken)
+        {
+            if (!await _tokens.TryConsumeAsync(formToken))
+            {
+                TempData["InventoryMessage"] = "This was already done.";
+                return RedirectToBack(returnUrl);
+            }
+
+            if (!ObjectId.TryParse(id, out var inventoryId))
+            {
+                return NotFound();
+            }
+
+            var inventory = await Db.Inventories.Find(i => i.Id == inventoryId).FirstOrDefaultAsync();
+
+            if (inventory is null)
+            {
+                return NotFound();
+            }
+
+            var book = await Db.Books.Find(b => b.Id == inventory.BookId).FirstOrDefaultAsync();
+
+            if (book is null)
+            {
+                return NotFound();
+            }
+
+            await Db.Inventories.UpdateManyAsync(i => i.BookId == book.Id, Builders<Inventory>.Update
+                .Set(i => i.IsArchived, false).Set(i => i.ArchivedAt, (DateTime?)null)
+                .Set(i => i.ArchivedBy, (string?)null).Set(i => i.ArchiveReason, (string?)null));
+            await Db.Books.UpdateOneAsync(b => b.Id == book.Id, Builders<Book>.Update
+                .Set(b => b.IsArchived, false).Set(b => b.ArchivedAt, (DateTime?)null)
+                .Set(b => b.ArchivedBy, (string?)null).Set(b => b.ArchiveReason, (string?)null)
+                .Set(b => b.UpdatedAt, DateTime.UtcNow));
+
+            await WriteAuditAsync(AuditActions.Restore, AuditEntities.Book, book.Id, $"\"{book.Title}\" restored");
+
+            TempData["InventoryMessage"] = $"\"{book.Title}\" restored.";
 
             return RedirectToBack(returnUrl);
         }

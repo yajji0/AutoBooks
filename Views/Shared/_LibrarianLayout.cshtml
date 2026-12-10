@@ -6,7 +6,6 @@
     <title>@ViewData["Title"] - AutoBooks Librarian</title>
     <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/AutoBooks.styles.css" asp-append-version="true" />
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg?v=2" />
     <link rel="icon" type="image/png" sizes="32x32" href="~/favicon-32.png?v=2" />
     <script>
@@ -197,11 +196,12 @@
     </main>
 
     @await Html.PartialAsync("_ConfirmDialog")
-    <script src="~/js/site.js" asp-append-version="true"></script>
-    <script src="~/js/confirm-dialog.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
+    <script src="~/js/confirm-dialog.js" asp-append-version="true" defer></script>
+    <script src="~/js/app.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)
 
-    <script>
+    <script defer>
         (function () {
             var sidebar = document.getElementById('staff-sidebar');
             var toggle = document.getElementById('sidebar-toggle');

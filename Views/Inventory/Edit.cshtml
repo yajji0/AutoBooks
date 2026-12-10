@@ -9,7 +9,7 @@
 <div class="space-y-6">
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Book inventory / Edit stock</p>
-        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@DisplayDateTime.Date(DateTime.UtcNow)</p>
     </div>
 
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -26,12 +26,13 @@
         </a>
     </div>
 
-    <form method="post" asp-controller="Inventory" asp-action="Edit" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <form method="post" asp-controller="Inventory" asp-action="Edit" data-no-enter novalidate data-validate class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <input type="hidden" asp-for="InventoryId" />
         <input type="hidden" asp-for="BookId" />
         <input type="hidden" asp-for="AvailableCount" />
         <input type="hidden" asp-for="OnLoanCount" />
         <input type="hidden" asp-for="ReturnUrl" />
+        <input type="hidden" asp-for="FormToken" />
 
         <section class="lg:col-span-8 bg-white border border-stone-200/90 rounded-2xl p-6 space-y-5">
         @await Html.PartialAsync("_Alerts")
@@ -80,36 +81,24 @@
             <div class="bg-white border border-stone-200/90 rounded-2xl p-6 space-y-3 text-xs">
                 <h2 class="font-serif text-xl text-stone-900">Catalog details</h2>
 <div>
-                    <label asp-for="Genre" class="block text-xs font-medium text-stone-800 mb-1.5">Genre @{ ViewData["Label"] = "Genre"; }@await Html.PartialAsync("_HelpTip", "Pick from the list or type your own genre.")</label>
-                    <input asp-for="Genre" list="genre-list"
-                           class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
-                    <datalist id="genre-list">
-                        @foreach (var item in Model.Genres) { <option value="@item"></option> }
-                    </datalist>
+                    @{ ViewData["ComboboxName"] = "Genre"; ViewData["ComboboxId"] = "Genre"; ViewData["ComboboxLabel"] = "Genre"; ViewData["ComboboxValue"] = Model.Genre; ViewData["ComboboxOptions"] = Model.Genres; }
+                    @await Html.PartialAsync("_Combobox")
                                     </div>
 
                 <div>
-                    <label asp-for="Category" class="block text-xs font-medium text-stone-800 mb-1.5">Category @{ ViewData["Label"] = "Category"; }@await Html.PartialAsync("_HelpTip", "Pick from the list or type your own genre.")</label>
-                    <input asp-for="Category" list="category-list"
-                           class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
-                    <datalist id="category-list">
-                        @foreach (var item in Model.Categories) { <option value="@item"></option> }
-                    </datalist>
+                    @{ ViewData["ComboboxName"] = "Category"; ViewData["ComboboxId"] = "Category"; ViewData["ComboboxLabel"] = "Category"; ViewData["ComboboxValue"] = Model.Category; ViewData["ComboboxOptions"] = Model.Categories; }
+                    @await Html.PartialAsync("_Combobox")
                                     </div>
 
                 <div>
-                    <label asp-for="Language" class="block text-xs font-medium text-stone-800 mb-1.5">Language @{ ViewData["Label"] = "Language"; }@await Html.PartialAsync("_HelpTip", "Pick from the list or type your own. Use the language the book is written in.")</label>
-                    <input asp-for="Language" list="language-list"
-                           class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
-                    <datalist id="language-list">
-                        @foreach (var item in Model.Languages) { <option value="@item"></option> }
-                    </datalist>
+                    @{ ViewData["ComboboxName"] = "Language"; ViewData["ComboboxId"] = "Language"; ViewData["ComboboxLabel"] = "Language"; ViewData["ComboboxValue"] = Model.Language; ViewData["ComboboxOptions"] = Model.Languages; }
+                    @await Html.PartialAsync("_Combobox")
                                     </div>
 
                 <p class="flex justify-between gap-3"><span class="text-stone-500">Pages</span><span class="font-medium text-stone-900">@(Model.PageCount == 0 ? "—" : Model.PageCount.ToString())</span></p>
             </div>
 
-            <button type="submit"
+            <button type="submit" data-busy="Saving..."
                     class="w-full bg-[#3F5C48] text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">
                 Save stock
             </button>

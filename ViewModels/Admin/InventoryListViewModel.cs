@@ -7,6 +7,7 @@ public class InventoryListViewModel
 {
     public string Search { get; set; } = string.Empty;
     public string AvailabilityFilter { get; set; } = InventoryAvailability.All;
+    public string Show { get; set; } = "active";
 
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 10;
@@ -30,6 +31,9 @@ public class InventoryRowViewModel
     public string Isbn13 { get; set; } = string.Empty;
     public string Genre { get; set; } = string.Empty;
     public string ShelfLocation { get; set; } = string.Empty;
+    public bool IsArchived { get; set; }
+    public string? ArchiveReason { get; set; }
+    public string FormToken { get; set; } = string.Empty;
 
     public int AvailableCount { get; set; }
     public int OnLoanCount { get; set; }
@@ -40,7 +44,7 @@ public class InventoryRowViewModel
     public bool LowStock => InventoryAvailability.Matches(InventoryAvailability.Low, AvailableCount, OnLoanCount, MinimumStockLevel);
 }
 
-public class InventoryDeleteViewModel
+public class InventoryArchiveViewModel
 {
     public ObjectId InventoryId { get; set; }
     public ObjectId BookId { get; set; }
@@ -48,11 +52,9 @@ public class InventoryDeleteViewModel
     public List<string> Authors { get; set; } = new();
     public string Isbn13 { get; set; } = string.Empty;
     public string ShelfLocation { get; set; } = string.Empty;
-
     public int TotalCopies { get; set; }
     public int OnLoanCount { get; set; }
     public long ActiveLoans { get; set; }
     public string? ReturnUrl { get; set; }
-
-    public bool CanDelete => ActiveLoans == 0;
+    public bool CanArchive => ActiveLoans == 0;
 }

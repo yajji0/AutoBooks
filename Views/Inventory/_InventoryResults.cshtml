@@ -1,0 +1,136 @@
+@* Results fragment for Book inventory (Step 2). Returned alone for X-Partial requests, full section otherwise. *@
+@using AutoBooks.ViewModels.Admin
+@model InventoryListViewModel
+@{
+    var returnUrl = Url.Action("Index", "Inventory", new { search = Model.Search, availability = Model.AvailabilityFilter, show = Model.Show, page = Model.Page });
+}
+<section id="results" class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-[#F4F3EC] border-b border-stone-200/80 text-[10px] font-bold tracking-wider uppercase text-stone-500">
+                    <th class="py-3 px-6">Book / Author</th>
+                    <th class="py-3 px-4">ISBN</th>
+                    <th class="py-3 px-4">Shelf</th>
+                    <th class="py-3 px-4">On shelf</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-6">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-200/70 text-xs">
+                @if (Model.Rows.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="py-10 px-6 text-center text-stone-500">
+                            No books match these filters.
+                            <a asp-controller="Inventory" asp-action="Index" class="font-semibold text-[#3F5C48] hover:underline">Reset</a>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var row in Model.Rows)
+                    {
+                        <tr class="hover:bg-stone-50/70 transition">
+                            <td class="py-4 px-6">
+                                <p class="font-semibold text-stone-900">@row.Title</p>
+                                <p class="text-[11px] text-stone-500 mt-0.5">@string.Join(", ", row.Authors)</p>
+                                @if (row.IsArchived)
+                                {
+                                    <span class="block text-[10px] font-semibold text-stone-500 mt-0.5">@("Archived" + (string.IsNullOrWhiteSpace(row.ArchiveReason) ? "" : ": " + row.ArchiveReason))</span>
+                                }
+                            </td>
+                            <td class="py-4 px-4 text-stone-500 font-mono text-[11px]">@row.Isbn13</td>
+                            <td class="py-4 px-4 text-stone-700">@(string.IsNullOrEmpty(row.ShelfLocation) ? "—" : row.ShelfLocation)</td>
+                            <td class="py-4 px-4 font-semibold text-stone-900">
+                                @row.AvailableCount / @row.TotalCopies
+                                @if (row.OnLoanCount > 0)
+                                {
+                                    <span class="block text-[10px] font-normal text-stone-500">@row.OnLoanCount borrowed</span>
+                                }
+                                @if (row.LowStock)
+                                {
+                                    <span class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F9EDE6] text-[#B84A27]">Low stock</span>
+                                }
+                            </td>
+                            <td class="py-4 px-4">
+                                <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(row.Status == "Available" ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-stone-100 text-stone-600")">
+                                    @row.Status.ToDisplayName()
+                                </span>
+                            </td>
+                            <td class="py-4 px-6">
+                                <a asp-controller="Inventory" asp-action="Edit" asp-route-id="@row.InventoryId" asp-route-returnUrl="@returnUrl" title="Edit stock"
+                                   class="inline-flex p-1.5 text-stone-500 hover:text-[#3F5C48] hover:bg-stone-100 rounded-lg transition">
+                                    <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                                    </svg>
+                                </a>
+                                @if (User.IsInRole(StaffRoles.Admin))
+                                {
+                                    @if (row.IsArchived)
+                                    {
+                                        <form method="post" asp-controller="Inventory" asp-action="Restore" asp-route-id="@row.InventoryId" class="inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                            <input type="hidden" name="formToken" value="@row.FormToken" />
+                                            <button type="submit" data-confirm-title="Restore this book?" data-confirm-text="It will become active again and appear in lists and the public catalogue." data-confirm-label="Restore" data-confirm-green="true" title="Restore this book"
+                                                    class="inline-flex p-1.5 text-stone-500 hover:text-[#3F5C48] hover:bg-stone-100 rounded-lg transition cursor-pointer">
+                                                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                                                </svg>
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <a asp-controller="Inventory" asp-action="Archive" asp-route-id="@row.InventoryId" asp-route-returnUrl="@returnUrl" title="Archive book"
+                                           class="inline-flex p-1.5 text-stone-500 hover:text-[#B84A27] hover:bg-stone-100 rounded-lg transition">
+                                            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-4 h-4">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
+                                            </svg>
+                                        </a>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="px-6 py-3.5 border-t border-stone-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+        <p class="text-stone-500">
+            Showing @(Model.FirstIndex)-@(Model.LastIndex) of @Model.TotalCount @(Model.TotalCount == 1 ? "book" : "books")
+        </p>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="flex flex-wrap items-center gap-2">
+                @if (Model.HasPrevious)
+                {
+                    <a asp-controller="Inventory" asp-action="Index"
+                       asp-route-search="@Model.Search" asp-route-availability="@Model.AvailabilityFilter" asp-route-show="@Model.Show" asp-route-page="@(Model.Page - 1)"
+                       data-partial="#results" data-partial-link
+                       class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a>
+                }
+
+                @for (var number = 1; number <= Model.TotalPages; number++)
+                {
+                    <a asp-controller="Inventory" asp-action="Index"
+                       asp-route-search="@Model.Search" asp-route-availability="@Model.AvailabilityFilter" asp-route-show="@Model.Show" asp-route-page="@number"
+                       data-partial="#results" data-partial-link
+                       class="px-3 py-1.5 rounded-lg border font-medium transition @(number == Model.Page ? "bg-[#3F5C48] text-white border-[#3F5C48]" : "border-stone-200 text-stone-700 hover:bg-stone-50")">@number</a>
+                }
+
+                @if (Model.HasNext)
+                {
+                    <a asp-controller="Inventory" asp-action="Index"
+                       asp-route-search="@Model.Search" asp-route-availability="@Model.AvailabilityFilter" asp-route-show="@Model.Show" asp-route-page="@(Model.Page + 1)"
+                       data-partial="#results" data-partial-link
+                       class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a>
+                }
+            </div>
+        }
+    </div>
+</section>

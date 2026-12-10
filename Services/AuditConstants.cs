@@ -6,7 +6,10 @@ public static class AuditActions
     public const string LoginFailed = "login-failed";
     public const string Add = "add";
     public const string Update = "update";
-    public const string Delete = "delete";
+    public const string Archive = "archive";
+    public const string Restore = "restore";
+    public const string Block = "block";
+    public const string Unblock = "unblock";
     public const string Checkout = "checkout";
     public const string Return = "return";
     public const string UpdateStatus = "update-status";
@@ -16,7 +19,8 @@ public static class AuditActions
     public const string PasswordReset = "password-reset";
     public const string ReportResolved = "report-resolved";
     public const string ReportReopened = "report-reopened";
-    public const string ReportRemoved = "report-removed";
+    public const string ReportArchived = "report-archived";
+    public const string ReportRestored = "report-restored";
 }
 
 public static class AuditEntities

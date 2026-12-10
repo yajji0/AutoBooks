@@ -9,7 +9,7 @@
 <div class="space-y-6">
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Overview</p>
-        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@DisplayDateTime.Date(DateTime.UtcNow)</p>
     </div>
 
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -161,7 +161,7 @@
                                 <p class="font-semibold text-stone-900">@item.BorrowerName</p>
                                 <p class="text-[11px] text-stone-500 mt-0.5 truncate">@item.BookTitle</p>
                             </div>
-                            <div class="col-span-3 text-stone-500">@PhilippineTime.FromUtc(item.DueAt).ToString("MMM d")</div>
+                            <div class="col-span-3 text-stone-500"><time datetime="@PhilippineTime.Iso(item.DueAt)">@DisplayDateTime.Date(item.DueAt)</time></div>
                             <div class="col-span-3 font-medium text-[#B84A27]">@item.DaysOverdue day@(item.DaysOverdue == 1 ? string.Empty : "s") overdue</div>
                         </div>
                     }
@@ -185,7 +185,7 @@
                     foreach (var item in Model.Activity)
                     {
                         <div class="flex items-start gap-4">
-                            <span class="text-stone-400 font-mono text-[11px] pt-0.5 shrink-0">@PhilippineTime.FromUtc(item.At).ToString("HH:mm")</span>
+                            <span class="text-stone-400 font-mono text-[11px] pt-0.5 shrink-0"><time datetime="@PhilippineTime.Iso(item.At)">@DisplayDateTime.List(item.At)</time></span>
                             <div>
                                 <p class="font-semibold text-stone-900">@item.Title</p>
                                 <p class="text-[11px] text-stone-500 mt-0.5">@item.Description</p>

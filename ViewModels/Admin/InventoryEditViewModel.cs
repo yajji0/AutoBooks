@@ -4,6 +4,7 @@ namespace AutoBooks.ViewModels.Admin;
 
 public class InventoryEditViewModel
 {
+    public string FormToken { get; set; } = string.Empty;
     public ObjectId InventoryId { get; set; }
     public ObjectId BookId { get; set; }
 

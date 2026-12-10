@@ -36,6 +36,7 @@ input[type="reset"],
 .login-cta,
 /* Links styled as buttons: solid green and pagination. */
 a[class*="bg-[#3F5C48]"],
+a[class*="px-5 py-2.5"],
 a[class*="px-3 py-1.5 rounded-lg"] {
     font-family: var(--font-button);
 }
@@ -524,4 +525,35 @@ html.sidebar-collapsed-init .staff-sidebar .staff-sidebar-toggle {
 html.sidebar-collapsed-init .sidebar-user-btn,
 .staff-sidebar.collapsed .sidebar-user-btn {
     display: flex !important;
+}
+
+/* Step 2 shared feedback (app.js): busy cursor, slow note, partial dim, combobox, scroll-safe focus. */
+body.is-busy { cursor: progress; }
+body.is-busy button[type="submit"], body.is-busy input[type="submit"] { cursor: progress; }
+body.is-busy a { pointer-events: auto; }
+.is-dimmed { opacity: .5; pointer-events: none; }
+.spinner { display: inline-block; width: .85em; height: .85em; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; vertical-align: -.15em; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.slow-note { margin-top: .5rem; }
+input, select, textarea, [data-error-summary] { scroll-margin-top: 6rem; }
+.combobox-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); max-height: 240px; overflow-y: auto; z-index: 30; background: #fff; border: 1px solid #e7e5e4; border-radius: 6px; box-shadow: 0 12px 28px rgba(41,37,36,.16); padding: 4px; }
+.combobox { position: relative; }
+.combobox-option { display: block; width: 100%; text-align: left; padding: 7px 10px; font-size: 13px; border-radius: 4px; cursor: pointer; }
+.combobox-option.is-active { background: #E7EFEA; }
+.combobox-option:hover { background: #F4F3EC; }
+
+/* Invalid fields: red border, short pulse, and a quiet message under the field. */
+.input-validation-error,
+input.input-validation-error,
+select.input-validation-error,
+textarea.input-validation-error { border-color: #B84A27 !important; }
+.field-validation-error { color: #B84A27; }
+.error-pulse { animation: error-pulse 600ms ease-out 1; }
+@keyframes error-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(184, 74, 39, .45); }
+  100% { box-shadow: 0 0 0 6px rgba(184, 74, 39, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .error-pulse { animation: none; }
+  .spinner { animation-duration: 0s; }
 }

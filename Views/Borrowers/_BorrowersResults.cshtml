@@ -1,0 +1,46 @@
+@using AutoBooks.ViewModels.Borrowers
+@model BorrowerListViewModel
+@{
+    var returnUrl = Url.Action("Index", "Borrowers", new { search = Model.Search, show = Model.Show, page = Model.Page });
+}
+<section id="results" class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
+<div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+<thead><tr class="bg-[#F4F3EC] border-b border-stone-200/80 text-[10px] font-bold tracking-wider uppercase text-stone-500"><th class="py-3 px-6">Borrower</th><th class="py-3 px-4">Student ID</th><th class="py-3 px-4">Course</th><th class="py-3 px-4">Loans</th><th class="py-3 px-4">Status</th><th class="py-3 px-6">Actions</th></tr></thead>
+<tbody class="divide-y divide-stone-200/70 text-xs">
+@if (Model.Borrowers.Count == 0) { <tr><td colspan="6" class="py-10 px-6 text-center text-stone-500">No borrowers found.</td></tr> }
+else { foreach (var borrower in Model.Borrowers) {
+<tr>
+<td class="py-4 px-6 font-semibold text-stone-900">@borrower.FullName</td>
+<td class="py-4 px-4 font-mono text-[11px] text-stone-600">@borrower.StudentId</td>
+<td class="py-4 px-4 text-stone-700">@(string.IsNullOrEmpty(borrower.Course) ? "—" : borrower.Course)</td>
+<td class="py-4 px-4">@borrower.ActiveLoans active
+@if (borrower.OverdueLoans > 0)
+{
+    <span class="block text-[10px] font-semibold text-[#B84A27]">@borrower.OverdueLoans overdue</span>
+}</td>
+<td class="py-4 px-4"><span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(string.Equals(borrower.Status, BorrowerStatus.Active, StringComparison.OrdinalIgnoreCase) ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-[#F9EDE6] text-[#B84A27]")">@borrower.Status.ToDisplayName()</span>
+@if (!string.IsNullOrWhiteSpace(borrower.BlockedReason)) { <span class="block text-[10px] text-stone-500 mt-0.5">@borrower.BlockedReason</span> }
+@if (borrower.IsArchived) { <span class="block text-[10px] font-semibold text-stone-500 mt-0.5">@("Archived" + (string.IsNullOrWhiteSpace(borrower.ArchiveReason) ? "" : ": " + borrower.ArchiveReason))</span> }</td>
+<td class="py-4 px-6"><div class="flex flex-wrap items-center gap-3">
+<a asp-controller="Borrowers" asp-action="Details" asp-route-id="@borrower.Id" class="font-semibold text-[#3F5C48] hover:underline">History</a>
+<a asp-controller="Borrowers" asp-action="Edit" asp-route-id="@borrower.Id" class="font-semibold text-stone-600 hover:underline">Edit</a>
+@if (!borrower.IsArchived) {
+  @if (string.Equals(borrower.Status, BorrowerStatus.Active, StringComparison.OrdinalIgnoreCase)) {
+    <button type="button" class="font-semibold text-[#B84A27] hover:underline cursor-pointer" data-block-toggle data-borrower-id="@borrower.Id" data-borrower-name="@borrower.FullName" data-token="@borrower.FormToken">Block</button>
+  } else {
+    <form method="post" asp-controller="Borrowers" asp-action="SetStatus" asp-route-id="@borrower.Id" class="inline">@Html.AntiForgeryToken()<input type="hidden" name="status" value="Active" /><input type="hidden" name="formToken" value="@borrower.FormToken" /><button type="submit" data-busy="Saving..." data-confirm-title="Unblock @borrower.FullName?" data-confirm-text="They can borrow again." data-confirm-label="Unblock" class="font-semibold text-[#3F5C48] hover:underline cursor-pointer">Unblock</button></form>
+  }
+  @if (User.IsInRole(StaffRoles.Admin)) { <button type="button" class="font-semibold text-stone-600 hover:underline cursor-pointer" data-archive-toggle data-borrower-id="@borrower.Id" data-borrower-name="@borrower.FullName" data-token="@borrower.FormToken">Archive</button> }
+} else if (User.IsInRole(StaffRoles.Admin)) {
+  <form method="post" asp-controller="Borrowers" asp-action="Restore" asp-route-id="@borrower.Id" class="inline">@Html.AntiForgeryToken()<input type="hidden" name="formToken" value="@borrower.FormToken" /><input type="hidden" name="returnUrl" value="@returnUrl" /><button type="submit" data-busy="Saving..." data-confirm-title="Restore @borrower.FullName?" data-confirm-text="The borrower record becomes active again." data-confirm-label="Restore" data-confirm-green="true" class="font-semibold text-[#3F5C48] hover:underline cursor-pointer">Restore</button></form>
+}
+</div></td></tr> } }
+</tbody></table></div>
+<div class="px-6 py-3.5 border-t border-stone-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+<p class="text-stone-500">Showing @(Model.FirstIndex)-@(Model.LastIndex) of @Model.TotalCount</p>
+@if (Model.TotalPages > 1) { <div class="flex flex-wrap items-center gap-2">
+@if (Model.HasPrevious) { <a asp-controller="Borrowers" asp-action="Index" asp-route-search="@Model.Search" asp-route-show="@Model.Show" asp-route-page="@(Model.Page - 1)" data-partial="#results" data-partial-link class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a> }
+@for (var number = 1; number <= Model.TotalPages; number++) { <a asp-controller="Borrowers" asp-action="Index" asp-route-search="@Model.Search" asp-route-show="@Model.Show" asp-route-page="@number" data-partial="#results" data-partial-link class="px-3 py-1.5 rounded-lg border font-medium transition @(number == Model.Page ? "bg-[#3F5C48] text-white border-[#3F5C48]" : "border-stone-200 text-stone-700 hover:bg-stone-50")">@number</a> }
+@if (Model.HasNext) { <a asp-controller="Borrowers" asp-action="Index" asp-route-search="@Model.Search" asp-route-show="@Model.Show" asp-route-page="@(Model.Page + 1)" data-partial="#results" data-partial-link class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a> }
+</div> }
+</div></section>

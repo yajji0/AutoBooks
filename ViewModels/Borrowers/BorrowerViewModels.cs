@@ -5,6 +5,7 @@ namespace AutoBooks.ViewModels.Borrowers;
 
 public class BorrowerListViewModel
 {
+    public string Show { get; set; } = "active";
     public string Search { get; set; } = string.Empty;
 
     public int Page { get; set; } = 1;
@@ -28,20 +29,25 @@ public class BorrowerRowViewModel
     public string Course { get; set; } = string.Empty;
     public string Contact { get; set; } = string.Empty;
     public string Status { get; set; } = "Active";
+    public string? BlockedReason { get; set; }
+    public bool IsArchived { get; set; }
+    public string? ArchiveReason { get; set; }
+    public string FormToken { get; set; } = string.Empty;
     public int ActiveLoans { get; set; }
     public int OverdueLoans { get; set; }
 }
 
 public class BorrowerFormViewModel
 {
+    public string FormToken { get; set; } = string.Empty;
+    public List<string> CourseOptions { get; set; } = new();
     public string Id { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Enter the borrower's full name.")]
     [StringLength(100, MinimumLength = 2, ErrorMessage = "Name must be 2 to 100 characters.")]
     public string FullName { get; set; } = string.Empty;
     [Required(ErrorMessage = "Enter a student ID.")]
-    [StringLength(20, MinimumLength = 3, ErrorMessage = "Student ID must be 3 to 20 characters.")]
-    [RegularExpression(@"^[A-Za-z0-9\-]+$", ErrorMessage = "Student ID may use only letters, numbers, and dashes.")]
+    [RegularExpression(@"^[0-9]{11}$", ErrorMessage = "Student ID must be 11 digits, numbers only. Example: 02000381273")]
     public string StudentId { get; set; } = string.Empty;
     [StringLength(100, ErrorMessage = "Course must be at most 100 characters.")]
     public string Course { get; set; } = string.Empty;
@@ -56,6 +62,10 @@ public class BorrowerFormViewModel
 
 public class BorrowerDetailsViewModel
 {
+    public string FormToken { get; set; } = string.Empty;
+    public string? BlockedReason { get; set; }
+    public bool IsArchived { get; set; }
+    public string? ArchiveReason { get; set; }
     public ObjectId Id { get; set; }
     public string FullName { get; set; } = string.Empty;
     public string StudentId { get; set; } = string.Empty;

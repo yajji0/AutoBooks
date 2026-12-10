@@ -9,7 +9,7 @@
 <div class="space-y-6 max-w-3xl">
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Library settings</p>
-        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@DisplayDateTime.Date(DateTime.UtcNow)</p>
     </div>
 
     <div>
@@ -73,7 +73,7 @@
             </div>
         </section>
 
-        <button type="submit"
+        <button type="submit" data-busy="Saving..."
                 class="bg-[#3F5C48] text-white text-sm font-semibold px-6 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">
             Save settings
         </button>

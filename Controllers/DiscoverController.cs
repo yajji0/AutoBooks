@@ -2,7 +2,9 @@ using AutoBooks.Data;
 using AutoBooks.Models;
 using AutoBooks.ViewModels.Discover;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MongoDB.Bson;
+using AutoBooks.Services;
 using MongoDB.Driver;
 using System.Text.RegularExpressions;
 
@@ -18,18 +20,20 @@ namespace AutoBooks.Controllers
         }
 
         [HttpGet]
+        [EnableRateLimiting("discover-search")]
         public async Task<IActionResult> Index(string? q, string? author, string? genre, string? language, string? sort, int page = 1)
         {
             var model = new BookSearchViewModel
             {
-                Query = q?.Trim() ?? string.Empty,
-                Author = author?.Trim() ?? string.Empty,
-                Genre = genre?.Trim() ?? string.Empty,
-                Language = language?.Trim() ?? string.Empty,
+                Query = SearchLimits.Cap(q),
+                Author = SearchLimits.Cap(author),
+                Genre = SearchLimits.Cap(genre),
+                Language = SearchLimits.Cap(language),
                 Sort = string.IsNullOrEmpty(sort) ? "title-az" : sort
             };
 
-            var genres = await _db.Books.DistinctAsync(b => b.Genre, Builders<Book>.Filter.Ne(b => b.Genre, string.Empty));
+            var activeBook = Builders<Book>.Filter.Ne(b => b.IsArchived, true);
+            var genres = await _db.Books.DistinctAsync(b => b.Genre, Builders<Book>.Filter.And(activeBook, Builders<Book>.Filter.Ne(b => b.Genre, string.Empty)));
             model.AvailableGenres = (await genres.ToListAsync())
                 .SelectMany(value => value.Split(','))
                 .Select(value => value.Trim())
@@ -38,13 +42,13 @@ namespace AutoBooks.Controllers
                 .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            var languages = await _db.Books.DistinctAsync(b => b.Language, Builders<Book>.Filter.Ne(b => b.Language, string.Empty));
+            var languages = await _db.Books.DistinctAsync(b => b.Language, Builders<Book>.Filter.And(activeBook, Builders<Book>.Filter.Ne(b => b.Language, string.Empty)));
             model.AvailableLanguages = (await languages.ToListAsync())
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .OrderBy(value => value)
                 .ToList();
 
-            var filters = new List<FilterDefinition<Book>>();
+            var filters = new List<FilterDefinition<Book>> { activeBook };
 
             if (!string.IsNullOrEmpty(model.Query))
             {
@@ -79,7 +83,7 @@ namespace AutoBooks.Controllers
 
   
             model.TotalCount = (int)await _db.Books.CountDocumentsAsync(filter);
-            model.Page = page < 1 ? 1 : page;
+            model.Page = SearchLimits.CapPage(page);
 
             if (model.TotalPages > 0 && model.Page > model.TotalPages)
             {
@@ -107,7 +111,9 @@ namespace AutoBooks.Controllers
                 .ToListAsync();
 
             var inventories = await _db.Inventories
-                .Find(Builders<Inventory>.Filter.In(i => i.BookId, pageBooks.Select(b => b.Id)))
+                .Find(Builders<Inventory>.Filter.And(
+                    Builders<Inventory>.Filter.In(i => i.BookId, pageBooks.Select(b => b.Id)),
+                    Builders<Inventory>.Filter.Ne(i => i.IsArchived, true)))
                 .ToListAsync();
 
             model.Results = pageBooks.Select(book =>
@@ -119,7 +125,7 @@ namespace AutoBooks.Controllers
                     Id = book.Id,
                     Title = book.Title,
                     Authors = book.Authors,
-                    CoverUrl = book.CoverUrl,
+                    CoverUrl = CoverUrl.ForList(book.CoverUrl),
                     Genre = book.Genre,
                     PublishedYear = book.PublishedYear,
                     AvailableCount = copies.Sum(i => i.AvailableCount),
@@ -127,7 +133,7 @@ namespace AutoBooks.Controllers
                 };
             }).ToList();
 
-            return View(model);
+            return await PartialHelper.PartialOrView(this, "_DiscoverResults", model);
         }
 
         [HttpGet]
@@ -138,14 +144,14 @@ namespace AutoBooks.Controllers
                 return NotFound();
             }
 
-            var book = await _db.Books.Find(b => b.Id == bookId).FirstOrDefaultAsync();
+            var book = await _db.Books.Find(b => b.Id == bookId && !b.IsArchived).FirstOrDefaultAsync();
 
             if (book is null)
             {
                 return NotFound();
             }
 
-            var inventories = await _db.Inventories.Find(i => i.BookId == bookId).ToListAsync();
+            var inventories = await _db.Inventories.Find(i => i.BookId == bookId && !i.IsArchived).ToListAsync();
 
             var model = new BookDetailViewModel
             {
@@ -154,7 +160,7 @@ namespace AutoBooks.Controllers
                 Subtitle = book.Subtitle ?? string.Empty,
                 Authors = book.Authors,
                 Description = book.Description,
-                CoverUrl = book.CoverUrl,
+                CoverUrl = CoverUrl.ForDetail(book.CoverUrl),
                 Genre = book.Genre,
                 Publisher = book.Publisher,
                 PublishedYear = book.PublishedYear,

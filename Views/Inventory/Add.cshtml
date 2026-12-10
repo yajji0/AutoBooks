@@ -11,7 +11,7 @@
     
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Book inventory / Add books</p>
-        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@DisplayDateTime.Date(DateTime.UtcNow)</p>
     </div>
 
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -28,9 +28,10 @@
         </a>
     </div>
 
-    <form method="post" asp-controller="Inventory" asp-action="Add" class="space-y-6" id="add-book-form">
+    <form method="post" asp-controller="Inventory" asp-action="Add" class="space-y-6" id="add-book-form" data-no-enter data-no-lock novalidate data-validate>
         @await Html.PartialAsync("_Alerts")
         <input type="hidden" asp-for="LookupFoundIsbn" />
+        <input type="hidden" asp-for="FormToken" />
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <section class="lg:col-span-8 bg-white border border-stone-200/90 rounded-2xl p-6 space-y-5">
@@ -42,7 +43,7 @@
                 <div>
                     <label asp-for="Isbn" class="block text-xs font-medium text-stone-800 mb-1.5">ISBN @{ ViewData["Label"] = "ISBN"; }@await Html.PartialAsync("_HelpTip", "The 10 or 13 digit number near the barcode on the back cover. Dashes are okay. Example: 978-0-14-143951-8.")</label>
                     <div class="flex gap-2">
-                        <input asp-for="Isbn" autofocus placeholder="Enter 10 or 13 digit ISBN" required
+                        <input asp-for="Isbn" autofocus placeholder="Enter 10 or 13 digit ISBN" required data-enter-lookup
                                class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                         <button type="button" id="lookup-isbn"
                                 class="bg-white border border-stone-200 text-stone-800 text-xs font-semibold px-4 py-2 rounded-xl hover:bg-stone-50 transition shrink-0">Look up</button>
@@ -78,31 +79,19 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                        <label asp-for="Genre" class="block text-xs font-medium text-stone-800 mb-1.5">Genre @{ ViewData["Label"] = "Genre"; }@await Html.PartialAsync("_HelpTip", "Pick from the list or type your own genre.")</label>
-                        <input asp-for="Genre" list="genre-list"
-                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
-                        <datalist id="genre-list">
-                            @foreach (var item in Model.Genres) { <option value="@item"></option> }
-                        </datalist>
-                                            </div>
+                        @{ ViewData["ComboboxName"] = "Genre"; ViewData["ComboboxId"] = "Genre"; ViewData["ComboboxLabel"] = "Genre"; ViewData["ComboboxValue"] = Model.Genre; ViewData["ComboboxOptions"] = Model.Genres; }
+                        @await Html.PartialAsync("_Combobox")
+                    </div>
 
                     <div>
-                        <label asp-for="Category" class="block text-xs font-medium text-stone-800 mb-1.5">Category @{ ViewData["Label"] = "Category"; }@await Html.PartialAsync("_HelpTip", "Pick from the list or type your own genre.")</label>
-                        <input asp-for="Category" list="category-list"
-                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
-                        <datalist id="category-list">
-                            @foreach (var item in Model.Categories) { <option value="@item"></option> }
-                        </datalist>
-                                            </div>
+                        @{ ViewData["ComboboxName"] = "Category"; ViewData["ComboboxId"] = "Category"; ViewData["ComboboxLabel"] = "Category"; ViewData["ComboboxValue"] = Model.Category; ViewData["ComboboxOptions"] = Model.Categories; }
+                        @await Html.PartialAsync("_Combobox")
+                    </div>
 
                     <div>
-                        <label asp-for="Language" class="block text-xs font-medium text-stone-800 mb-1.5">Language @{ ViewData["Label"] = "Language"; }@await Html.PartialAsync("_HelpTip", "Pick from the list or type your own. Use the language the book is written in.")</label>
-                        <input asp-for="Language" list="language-list"
-                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
-                        <datalist id="language-list">
-                            @foreach (var item in Model.Languages) { <option value="@item"></option> }
-                        </datalist>
-                                            </div>
+                        @{ ViewData["ComboboxName"] = "Language"; ViewData["ComboboxId"] = "Language"; ViewData["ComboboxLabel"] = "Language"; ViewData["ComboboxValue"] = Model.Language; ViewData["ComboboxOptions"] = Model.Languages; }
+                        @await Html.PartialAsync("_Combobox")
+                    </div>
                 </div>
 
                 <div>
@@ -154,6 +143,10 @@
                         <input asp-for="CoverImageUrl" type="url" maxlength="500" placeholder="Auto-filled from ISBN lookup"
                                class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
                         <small class="text-[10px] text-stone-400">Auto-filled from the ISBN lookup</small>
+                        <div class="flex items-center gap-3 mt-1">
+                            <img id="cover-preview" alt="Cover preview" width="48" height="72" decoding="async" referrerpolicy="no-referrer" class="h-16 w-11 object-cover rounded hidden" />
+                            <span id="cover-preview-text" class="text-[11px] text-stone-500">No cover preview</span>
+                        </div>
                     </div>
                 </div>
 
@@ -165,7 +158,15 @@
                     </ul>
                 </div>
 
-                <button type="submit" id="submit-button"
+                @if (!string.IsNullOrWhiteSpace(Model.ArchivedHint))
+                {
+                    <label class="flex items-start gap-2 bg-white border border-stone-200 rounded-xl px-4 py-3 text-xs text-stone-800 cursor-pointer">
+                        <input asp-for="RestoreArchived" type="checkbox" class="mt-0.5 rounded border-stone-300 text-[#3F5C48] focus:ring-[#3F5C48]" />
+                        <span>@Model.ArchivedHint</span>
+                    </label>
+                }
+
+                <button type="submit" id="submit-button" data-busy="Adding books..."
                         class="w-full bg-[#3F5C48] text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">
                     <span id="submit-label">Add copies to inventory</span>
                 </button>
@@ -213,6 +214,44 @@
             function setValue(id = '', value = '') {
                 const input = document.getElementById(id);
                 if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) input.value = value || '';
+                if (id === 'CoverImageUrl') updateCoverPreview();
+            }
+            // Preview only a real, full https link. Anything else never gets a network request.
+            let coverTimer = null;
+            let lastCoverSrc = '';
+            function coverHttpsUrl(value) {
+                const raw = (value || '').trim();
+                if (!raw) return '';
+                let url;
+                try { url = new URL(raw); } catch (e) { return ''; }
+                if (url.protocol === 'http:') { url.protocol = 'https:'; }
+                if (url.protocol !== 'https:') return '';
+                if (!url.hostname || url.hostname.indexOf('.') < 0) return '';
+                return url.href;
+            }
+            function updateCoverPreview() {
+                const img = document.getElementById('cover-preview');
+                const txt = document.getElementById('cover-preview-text');
+                if (!(img instanceof HTMLImageElement)) return;
+                const src = coverHttpsUrl(inputValue('CoverImageUrl'));
+                clearTimeout(coverTimer);
+                if (!src) {
+                    lastCoverSrc = '';
+                    img.onload = img.onerror = null;
+                    img.removeAttribute('src');
+                    img.classList.add('hidden');
+                    if (txt) txt.textContent = inputValue('CoverImageUrl').trim() ? 'Enter a full link starting with https://' : 'No cover preview';
+                    return;
+                }
+                if (src === lastCoverSrc) return;
+                coverTimer = setTimeout(function () {
+                    lastCoverSrc = src;
+                    img.onload = function () { if (txt) txt.textContent = ''; };
+                    img.onerror = function () { img.classList.add('hidden'); if (txt) txt.textContent = 'Cover could not be loaded'; };
+                    img.classList.remove('hidden');
+                    if (txt) txt.textContent = 'Loading preview...';
+                    img.src = src;
+                }, 700);
             }
 
             function clearHighlights() {
@@ -347,8 +386,6 @@
                     isbnCheck.textContent = v.trim() ? (ok ? 'Valid ISBN' : (/[^0-9Xx \-]/.test(v) ? 'ISBN must be digits only, last digit may be X' : 'Check digit does not match')) : '';
                     isbnCheck.style.color = ok ? '#3F5C48' : '#B84A27';
                 }
-                var bad = !ok || !inputValue('Title').trim() || !inputValue('Authors').trim();
-                if (submitBtn instanceof HTMLButtonElement) submitBtn.disabled = bad;
                 return ok;
             }
             isbnInput.addEventListener('input', function () {
@@ -405,6 +442,12 @@
                     lookup();
                 }
             });
+            const coverInput = document.getElementById('CoverImageUrl');
+            if (coverInput instanceof HTMLInputElement) {
+                coverInput.addEventListener('input', updateCoverPreview);
+                coverInput.addEventListener('change', updateCoverPreview);
+            }
+            updateCoverPreview();
         });
     </script>
 </div>

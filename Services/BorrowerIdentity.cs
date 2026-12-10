@@ -30,7 +30,7 @@ public static class BorrowerIdentity
 
     public static async Task<List<BorrowerDuplicateGroup>> FindDuplicatesAsync(MongoDBContext db)
     {
-        var all = await db.Borrowers.Find(FilterDefinition<Borrower>.Empty).ToListAsync();
+        var all = await db.Borrowers.Find(Builders<Borrower>.Filter.Ne(b => b.IsArchived, true)).ToListAsync();
 
         return all
             .Where(b => Normalize(b.StudentId).Length > 0)
@@ -54,7 +54,9 @@ public static class BorrowerIdentity
                     Name = "studentId_unique",
                     Unique = true,
                     Collation = new Collation("en", strength: CollationStrength.Secondary),
-                    PartialFilterExpression = Builders<Borrower>.Filter.Gt(b => b.StudentId, string.Empty)
+                    PartialFilterExpression = Builders<Borrower>.Filter.And(
+                        Builders<Borrower>.Filter.Gt(b => b.StudentId, string.Empty),
+                        Builders<Borrower>.Filter.Ne(b => b.IsArchived, true))
                 }));
 
             return true;
@@ -95,7 +97,16 @@ public static class BorrowerIdentity
                 l => l.BorrowerId == extraId,
                 Builders<Loan>.Update.Set(l => l.BorrowerId, keep.Id));
 
-            await db.Borrowers.DeleteOneAsync(b => b.Id == extraId);
+            // Archive, not delete: kept hidden, with reason. StudentId is cleared so
+            // the unique index does not block the kept record.
+            var merged = await db.Borrowers.Find(b => b.Id == extraId).FirstOrDefaultAsync();
+            var archivedName = merged?.FullName ?? string.Empty;
+            await db.Borrowers.UpdateOneAsync(b => b.Id == extraId, Builders<Borrower>.Update
+                .Set(b => b.IsArchived, true)
+                .Set(b => b.ArchivedAt, DateTime.UtcNow)
+                .Set(b => b.ArchivedBy, actor)
+                .Set(b => b.ArchiveReason, $"Merged into {keep.FullName}")
+                .Set(b => b.StudentId, string.Empty));
         }
 
         await Audit.WriteAsync(

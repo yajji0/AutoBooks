@@ -2,6 +2,8 @@ namespace AutoBooks.ViewModels.Admin;
 
 public class AddBooksViewModel
 {
+    public string FormToken { get; set; } = string.Empty;
+    public bool RestoreArchived { get; set; }
     public string Isbn { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
 
@@ -16,6 +18,7 @@ public class AddBooksViewModel
 
     public string CoverImageUrl { get; set; } = string.Empty;
     public string LookupFoundIsbn { get; set; } = string.Empty;
+    public string? ArchivedHint { get; set; }
 
     public int CopiesReceived { get; set; } = 1;
     public string ShelfLocation { get; set; } = string.Empty;

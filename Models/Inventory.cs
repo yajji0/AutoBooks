@@ -1,4 +1,4 @@
-using MongoDB.Bson;
+﻿using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace AutoBooks.Models
@@ -34,5 +34,17 @@ namespace AutoBooks.Models
 
         [BsonElement("updatedAt")]
         public DateTime UpdatedAt { get; set; }
+    [BsonElement("isArchived")]
+        public bool IsArchived { get; set; }
+
+        [BsonElement("archivedAt")]
+        public DateTime? ArchivedAt { get; set; }
+
+        [BsonElement("archivedBy")]
+        public string? ArchivedBy { get; set; }
+
+        [BsonElement("archiveReason")]
+        public string? ArchiveReason { get; set; }
+
     }
 }

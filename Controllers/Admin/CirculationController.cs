@@ -3,6 +3,7 @@ using AutoBooks.Models;
 using AutoBooks.Services;
 using AutoBooks.ViewModels.Circulation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using System.Text.RegularExpressions;
@@ -14,24 +15,40 @@ namespace AutoBooks.Controllers.Admin
     {
         private readonly InventoryService _inventory;
         private readonly ILogger<CirculationController> _logger;
+        private readonly FormTokenService _tokens;
 
         public CirculationController(
             MongoDBContext db,
             InventoryService inventory,
-            ILogger<CirculationController> logger) : base(db)
+            ILogger<CirculationController> logger,
+            FormTokenService tokens) : base(db)
         {
             _inventory = inventory;
             _logger = logger;
+            _tokens = tokens;
+        }
+
+        private async Task<List<string>> CourseOptionsAsync()
+        {
+            var existing = await Db.Borrowers.DistinctAsync(b => b.Course, Builders<Borrower>.Filter.Ne(b => b.Course, string.Empty));
+            var list = Courses.Starter.ToList();
+            foreach (var c in await existing.ToListAsync())
+                if (!string.IsNullOrWhiteSpace(c) && !list.Contains(c, StringComparer.OrdinalIgnoreCase)) list.Add(c.Trim());
+            return list;
         }
 
         [HttpGet]
+        [EnableRateLimiting("staff-search")]
         public async Task<IActionResult> Index(string? search, int page = 1)
         {
             await OverdueMarker.MarkIfDueAsync(Db);
+            var policy = await LibraryPolicy.GetAsync(Db);
             var model = new CirculationIndexViewModel
             {
-                Search = search?.Trim() ?? string.Empty,
-                Page = page < 1 ? 1 : page
+                Search = SearchLimits.Cap(search),
+                Page = SearchLimits.CapPage(page),
+                PolicyLine = $"Loan period {policy.LoanPeriodDays} days \u00b7 Max {policy.MaxActiveLoans} loans \u00b7 Fine per day {policy.Currency} {policy.FinePerDayPhp:0.00}",
+                FormToken = await _tokens.IssueAsync()
             };
 
             var loanFilter = Builders<Loan>.Filter.Eq(l => l.ReturnedAt, (DateTime?)null);
@@ -40,15 +57,19 @@ namespace AutoBooks.Controllers.Admin
             {
                 var rx = new BsonRegularExpression(Regex.Escape(model.Search), "i");
 
-                var matchingBorrowers = await Db.Borrowers.Find(Builders<Borrower>.Filter.Or(
+                var borrowerFilter = Builders<Borrower>.Filter.Or(
                         Builders<Borrower>.Filter.Regex(b => b.FullName, rx),
-                        Builders<Borrower>.Filter.Regex(b => b.StudentId, rx)))
+                        Builders<Borrower>.Filter.Regex(b => b.StudentId, rx));
+                borrowerFilter &= Builders<Borrower>.Filter.Ne(b => b.IsArchived, true);
+                var matchingBorrowers = await Db.Borrowers.Find(borrowerFilter)
                     .Project(b => b.Id)
                     .ToListAsync();
 
-                var matchingBooks = await Db.Books.Find(Builders<Book>.Filter.Or(
+                var bookFilter = Builders<Book>.Filter.Or(
                         Builders<Book>.Filter.Regex(b => b.Title, rx),
-                        Builders<Book>.Filter.Regex(b => b.Isbn13, rx)))
+                        Builders<Book>.Filter.Regex(b => b.Isbn13, rx));
+                bookFilter &= Builders<Book>.Filter.Ne(b => b.IsArchived, true);
+                var matchingBooks = await Db.Books.Find(bookFilter)
                     .Project(b => b.Id)
                     .ToListAsync();
 
@@ -120,29 +141,95 @@ namespace AutoBooks.Controllers.Admin
                 };
             }).ToList();
 
-            return View(model);
+            foreach (var loan in model.Loans)
+                loan.FormToken = await _tokens.IssueAsync();
+
+            return await PartialHelper.PartialOrView(this, "_LoansResults", model);
         }
 
         [HttpGet]
-        public IActionResult Checkout()
+        public async Task<IActionResult> Checkout()
         {
-            return View(new CheckoutViewModel());
+            return View(new CheckoutViewModel { FormToken = await _tokens.IssueAsync(), CourseOptions = await CourseOptionsAsync() });
+        }
+
+        // Title/author/ISBN suggestions for the checkout book field (max 8).
+        [HttpGet]
+        [EnableRateLimiting("staff-search")]
+        public async Task<IActionResult> BookSuggestions(string? q)
+        {
+            var text = SearchLimits.Cap(q);
+            if (text.Length < 2) return Json(new List<object>());
+            var rx = new BsonRegularExpression(Regex.Escape(text), "i");
+            var filter = Builders<Book>.Filter.And(
+                Builders<Book>.Filter.Ne(b => b.IsArchived, true),
+                Builders<Book>.Filter.Or(
+                    Builders<Book>.Filter.Regex(b => b.Title, rx),
+                    Builders<Book>.Filter.AnyStringIn(b => b.Authors, rx),
+                    Builders<Book>.Filter.Regex(b => b.Isbn13, rx),
+                    Builders<Book>.Filter.Regex(b => b.Isbn10, rx)));
+            var books = await Db.Books.Find(filter).Limit(8).ToListAsync();
+            var invs = books.Count == 0 ? new List<Inventory>()
+                : await Db.Inventories.Find(i => books.Select(b => b.Id).Contains(i.BookId) && !i.IsArchived).ToListAsync();
+            var result = books.Select(b =>
+            {
+                var copies = invs.Where(i => i.BookId == b.Id).ToList();
+                var available = copies.Sum(i => i.AvailableCount);
+                var total = copies.Sum(i => i.TotalCopies);
+                return new
+                {
+                    id = b.Id.ToString(),
+                    title = b.Title,
+                    authors = string.Join(", ", b.Authors),
+                    isbn = b.Isbn13,
+                    coverUrl = CoverUrl.ForList(b.CoverUrl),
+                    available,
+                    total,
+                    availability = total <= 0 ? "Not in stock" : available > 0 ? $"{available} of {total} available" : "No copies available"
+                };
+            }).ToList();
+            return Json(result);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Checkout(CheckoutViewModel model)
         {
-            model.StudentId = BorrowerIdentity.Normalize(model.StudentId);
-            if (!IsbnValidator.IsValid(model.Isbn))
+            if (!await _tokens.TryConsumeAsync(model.FormToken))
             {
-                ModelState.AddModelError(nameof(model.Isbn), IsbnValidator.InvalidMessage);
+                TempData["CirculationMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+            model.FormToken = await _tokens.IssueAsync();
+            model.CourseOptions = await CourseOptionsAsync();
+
+            model.StudentId = StudentId.Clean(model.StudentId);
+            // Accept ISBN, title, or author. A picked suggestion gives the book id.
+            if (!string.IsNullOrWhiteSpace(model.SelectedBookId) && ObjectId.TryParse(model.SelectedBookId, out var pickedId))
+            {
+                var picked = await Db.Books.Find(b => b.Id == pickedId).FirstOrDefaultAsync();
+                if (picked is not null) { model.Isbn = picked.Isbn13; model.BookTitle = picked.Title; }
+            }
+            else if (!IsbnValidator.IsValid(model.Isbn))
+            {
+                var rx = new BsonRegularExpression(Regex.Escape((model.Isbn ?? string.Empty).Trim()), "i");
+                var byText = await Db.Books.Find(Builders<Book>.Filter.And(
+                    Builders<Book>.Filter.Ne(b => b.IsArchived, true),
+                    Builders<Book>.Filter.Or(
+                        Builders<Book>.Filter.Regex(b => b.Title, rx),
+                        Builders<Book>.Filter.AnyStringIn(b => b.Authors, rx)))).FirstOrDefaultAsync();
+                if (byText is not null) { model.Isbn = byText.Isbn13; model.BookTitle = byText.Title; }
+                else ModelState.AddModelError(nameof(model.Isbn), IsbnValidator.InvalidMessage);
             }
             model.Isbn = BookLookupService.NormalizeIsbn(model.Isbn);
 
             if (string.IsNullOrWhiteSpace(model.StudentId))
             {
                 ModelState.AddModelError(nameof(model.StudentId), "Enter the borrower's student ID.");
+            }
+            else if (!StudentId.IsValid(model.StudentId))
+            {
+                ModelState.AddModelError(nameof(model.StudentId), StudentId.ErrorMessage);
             }
 
             if (model.Isbn.Length != 10 && model.Isbn.Length != 13)
@@ -159,6 +246,12 @@ namespace AutoBooks.Controllers.Admin
             var policy = await LibraryPolicy.GetAsync(Db);
 
             var borrower = await BorrowerIdentity.FindAsync(Db, model.StudentId);
+            if (borrower is not null && borrower.IsArchived)
+            {
+                borrower = null;
+                ModelState.AddModelError(nameof(model.StudentId), "That student ID belongs to an archived borrower. Restore it in Borrowers first.");
+                return View(model);
+            }
 
             if (borrower is not null && model.CreateBorrower)
             {
@@ -175,8 +268,14 @@ namespace AutoBooks.Controllers.Admin
 
                 if (model.DuplicateChoice == "update")
                 {
-                    var newName = (model.FullName ?? string.Empty).Trim();
+                    var newName = PersonName.Clean(model.FullName);
                     var newCourse = (model.Course ?? string.Empty).Trim();
+
+                    if (!string.IsNullOrEmpty(newName) && !PersonName.IsValid(newName))
+                    {
+                        ModelState.AddModelError(nameof(model.FullName), PersonName.Message);
+                        return View(model);
+                    }
                     var newContact = (model.Contact ?? string.Empty).Trim();
 
                     await Db.Borrowers.UpdateOneAsync(b => b.Id == borrower.Id, Builders<Borrower>.Update
@@ -195,6 +294,12 @@ namespace AutoBooks.Controllers.Admin
                 if (string.IsNullOrWhiteSpace(model.FullName))
                 {
                     ModelState.AddModelError(nameof(model.FullName), "Enter the borrower's full name.");
+                    return View(model);
+                }
+
+                if (!PersonName.IsValid(model.FullName))
+                {
+                    ModelState.AddModelError(nameof(model.FullName), PersonName.Message);
                     return View(model);
                 }
 
@@ -250,7 +355,9 @@ namespace AutoBooks.Controllers.Admin
                 {
                     await Db.Borrowers.UpdateOneAsync(
                         b => b.Id == borrower.Id,
-                        Builders<Borrower>.Update.Set(b => b.Status, BorrowerStatus.Blocked));
+                        Builders<Borrower>.Update
+                            .Set(b => b.Status, BorrowerStatus.Blocked)
+                            .Set(b => b.BlockedReason, BlockReasons.OverdueAuto));
                 }
 
                 ModelState.AddModelError(string.Empty, "This borrower has overdue items and cannot borrow more until they are returned.");
@@ -270,9 +377,11 @@ namespace AutoBooks.Controllers.Admin
             }
 
             var book = await Db.Books.Find(
-                Builders<Book>.Filter.Or(
-                    Builders<Book>.Filter.Eq(b => b.Isbn13, model.Isbn),
-                    Builders<Book>.Filter.Eq(b => b.Isbn10, model.Isbn))).FirstOrDefaultAsync();
+                Builders<Book>.Filter.And(
+                    Builders<Book>.Filter.Ne(b => b.IsArchived, true),
+                    Builders<Book>.Filter.Or(
+                        Builders<Book>.Filter.Eq(b => b.Isbn13, model.Isbn),
+                        Builders<Book>.Filter.Eq(b => b.Isbn10, model.Isbn)))).FirstOrDefaultAsync();
 
             if (book is null)
             {
@@ -315,8 +424,9 @@ namespace AutoBooks.Controllers.Admin
             catch (Exception ex)
             {
                 await _inventory.ReturnAsync(inventory.Id);
-                _logger.LogError(ex, "Saving the loan for book {BookId} failed.", book.Id);
-                ModelState.AddModelError(string.Empty, "The loan could not be saved. The copy is back on the shelf. Please try again.");
+                var reference = "AB-" + Guid.NewGuid().ToString("N")[..4].ToUpperInvariant();
+                _logger.LogError(ex, "Saving the loan for book {BookId} failed. Reference: {Reference}", book.Id, reference);
+                ModelState.AddModelError(string.Empty, $"Could not save the loan. The database did not respond. The copy is back on the shelf. Please try again. Reference: {reference}");
                 return View(model);
             }
 
@@ -328,13 +438,17 @@ namespace AutoBooks.Controllers.Admin
         }
 
         [HttpGet]
-        public async Task<IActionResult> Return(string? isbn)
+        [EnableRateLimiting("staff-search")]
+        public async Task<IActionResult> Return(string? isbn, string? query)
         {
-            var model = new ReturnViewModel { Isbn = isbn ?? string.Empty };
+            var q = SearchLimits.Cap(query ?? isbn);
+            var model = new ReturnViewModel { Isbn = isbn ?? string.Empty, Query = q, FormToken = await _tokens.IssueAsync() };
 
-            if (!string.IsNullOrWhiteSpace(model.Isbn))
+            if (!string.IsNullOrWhiteSpace(q))
             {
-                model.Matches = await FindActiveLoansForIsbnAsync(model.Isbn);
+                model.Matches = await FindActiveLoansForQueryAsync(q);
+                foreach (var match in model.Matches)
+                    match.FormToken = await _tokens.IssueAsync();
             }
 
             return View(model);
@@ -342,8 +456,15 @@ namespace AutoBooks.Controllers.Admin
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Return(string loanId, string? isbn)
+        [ActionName("ReturnLoan")]
+        public async Task<IActionResult> Return(string loanId, string? isbn, string? formToken)
         {
+            if (!await _tokens.TryConsumeAsync(formToken))
+            {
+                TempData["CirculationMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+
             if (!ObjectId.TryParse(loanId, out var loanObjectId))
             {
                 return NotFound();
@@ -385,7 +506,9 @@ namespace AutoBooks.Controllers.Admin
             {
                 await Db.Borrowers.UpdateOneAsync(
                     b => b.Id == loan.BorrowerId && b.Status == BorrowerStatus.Blocked,
-                    Builders<Borrower>.Update.Set(b => b.Status, BorrowerStatus.Active));
+                    Builders<Borrower>.Update
+                        .Set(b => b.Status, BorrowerStatus.Active)
+                        .Set(b => b.BlockedReason, (string?)null));
             }
 
             var book = await Db.Books.Find(b => b.Id == loan.BookId).FirstOrDefaultAsync();
@@ -398,41 +521,60 @@ namespace AutoBooks.Controllers.Admin
             return RedirectToAction(nameof(Index));
         }
 
-        private async Task<List<LoanRowViewModel>> FindActiveLoansForIsbnAsync(string isbn)
+        private async Task<List<LoanRowViewModel>> FindActiveLoansForIsbnAsync(string isbn) => await FindActiveLoansForQueryAsync(isbn);
+
+        // Find active loans by ISBN, book title, or borrower name / student ID.
+        private async Task<List<LoanRowViewModel>> FindActiveLoansForQueryAsync(string query)
         {
-            var clean = new string(isbn.Where(char.IsDigit).ToArray());
+            var text = SearchLimits.Cap(query);
+            if (string.IsNullOrWhiteSpace(text)) return new List<LoanRowViewModel>();
+            var rx = new BsonRegularExpression(Regex.Escape(text), "i");
+            var clean = new string(text.Where(char.IsDigit).ToArray());
 
-            if (clean.Length != 10 && clean.Length != 13)
-            {
-                return new List<LoanRowViewModel>();
-            }
+            var borrowerFilter = Builders<Borrower>.Filter.Or(
+                Builders<Borrower>.Filter.Regex(b => b.FullName, rx),
+                Builders<Borrower>.Filter.Regex(b => b.StudentId, rx));
+            borrowerFilter &= Builders<Borrower>.Filter.Ne(b => b.IsArchived, true);
+            var borrowerIds = await Db.Borrowers.Find(borrowerFilter).Project(b => b.Id).ToListAsync();
 
-            var book = await Db.Books.Find(
-                Builders<Book>.Filter.Or(
+            var bookFilter = Builders<Book>.Filter.Or(
+                Builders<Book>.Filter.Regex(b => b.Title, rx),
+                Builders<Book>.Filter.Regex(b => b.Isbn13, text),
+                Builders<Book>.Filter.Regex(b => b.Isbn10, text));
+            if (clean.Length == 10 || clean.Length == 13)
+                bookFilter = Builders<Book>.Filter.Or(bookFilter,
                     Builders<Book>.Filter.Eq(b => b.Isbn13, clean),
-                    Builders<Book>.Filter.Eq(b => b.Isbn10, clean))).FirstOrDefaultAsync();
+                    Builders<Book>.Filter.Eq(b => b.Isbn10, clean));
+            bookFilter &= Builders<Book>.Filter.Ne(b => b.IsArchived, true);
+            var bookIds = await Db.Books.Find(bookFilter).Project(b => b.Id).ToListAsync();
 
-            if (book is null)
-            {
-                return new List<LoanRowViewModel>();
-            }
+            var loanFilter = Builders<Loan>.Filter.And(
+                Builders<Loan>.Filter.Eq(l => l.ReturnedAt, (DateTime?)null),
+                Builders<Loan>.Filter.Or(
+                    Builders<Loan>.Filter.Regex(l => l.BookTitle, rx),
+                    Builders<Loan>.Filter.In(l => l.BookId, bookIds),
+                    Builders<Loan>.Filter.In(l => l.BorrowerId, borrowerIds)));
+            var loans = await Db.Loans.Find(loanFilter).ToListAsync();
 
-            var loans = await Db.Loans.Find(l => l.BookId == book.Id && l.ReturnedAt == null).ToListAsync();
-            var borrowers = await Db.Borrowers.Find(_ => true).ToListAsync();
-            var borrowerLookup = borrowers.ToDictionary(b => b.Id);
+            var borrowers = loans.Select(l => l.BorrowerId).Distinct().ToList();
+            var borrowerLookup = borrowers.Count == 0 ? new Dictionary<ObjectId, Borrower>()
+                : (await Db.Borrowers.Find(Builders<Borrower>.Filter.In(b => b.Id, borrowers)).ToListAsync()).ToDictionary(b => b.Id);
+            var loanBookIds = loans.Select(l => l.BookId).Distinct().ToList();
+            var bookLookup = loanBookIds.Count == 0 ? new Dictionary<ObjectId, Book>()
+                : (await Db.Books.Find(Builders<Book>.Filter.In(b => b.Id, loanBookIds)).ToListAsync()).ToDictionary(b => b.Id);
             var now = DateTime.UtcNow;
 
             return loans.Select(l =>
             {
                 var borrower = borrowerLookup.GetValueOrDefault(l.BorrowerId);
-
+                var book = bookLookup.GetValueOrDefault(l.BookId);
                 return new LoanRowViewModel
                 {
                     LoanId = l.Id,
                     BorrowerName = borrower?.FullName ?? "Unknown borrower",
                     StudentId = borrower?.StudentId ?? string.Empty,
-                    BookTitle = book.Title,
-                    Isbn13 = book.Isbn13,
+                    BookTitle = book?.Title ?? l.BookTitle,
+                    Isbn13 = book?.Isbn13 ?? string.Empty,
                     CheckedOutAt = l.CheckedOutAt,
                     DueAt = l.DueAt,
                     Status = l.Status,

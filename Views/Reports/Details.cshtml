@@ -5,32 +5,20 @@
     Layout = "_LibrarianLayout";
     ViewData["Title"] = "Error report";
     var returnUrl = Url.Action("Details", "Reports", new { id = Model.Id });
+    var token = ViewData["FormToken"]?.ToString() ?? Model.FormToken;
 }
 
 <div class="space-y-6">
     <a asp-controller="Reports" asp-action="Index" class="inline-block text-sm font-medium text-[#3F5C48] hover:underline">← Back to error reports</a>
 
-    @if (TempData["ReportsMessage"] is string message)
-    {
-        <div class="bg-[#E7EFEA] border border-[#D4E2D6] text-[#3F5C48] text-sm rounded-2xl px-6 py-3 flex flex-wrap items-center gap-2">
-            <span>@message</span>
-            @if (TempData["UndoReportId"] is string undoId)
-            {
-                <form method="post" asp-controller="Reports" asp-action="Reopen" asp-route-id="@undoId" class="inline">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="returnUrl" value="@returnUrl" />
-                    <button type="submit" data-confirm-title="Reopen this report?" data-confirm-text="It will go back to Open and the resolution notes will be cleared." data-confirm-label="Reopen" class="underline font-semibold hover:text-[#2E4436] cursor-pointer">Undo</button>
-                </form>
-            }
-        </div>
-    }
+    @await Html.PartialAsync("_Alerts")
 
     <section class="bg-white border border-stone-200/90 rounded-2xl p-6">
         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div>
                 <h1 class="font-serif text-3xl font-normal text-stone-900 tracking-tight">@Model.Title</h1>
                 <p class="text-xs text-stone-500 mt-1">
-                    Reported by @Model.ReporterName on @PhilippineTime.FromUtc(Model.CreatedAt).ToString("MMM d, yyyy 'at' HH:mm")
+                    Reported by @Model.ReporterName on <time datetime="@PhilippineTime.Iso(Model.CreatedAt)">@DisplayDateTime.Detail(Model.CreatedAt)</time>
                 </p>
             </div>
 
@@ -59,7 +47,7 @@
             </div>
             <div>
                 <dt class="font-bold tracking-wider uppercase text-stone-500 mb-1">Resolved</dt>
-                <dd class="text-stone-700">@(Model.ResolvedAt.HasValue ? PhilippineTime.FromUtc(Model.ResolvedAt.Value).ToString("MMM d, yyyy HH:mm") : "—")</dd>
+                <dd class="text-stone-700">@(Model.ResolvedAt.HasValue ? DisplayDateTime.Detail(Model.ResolvedAt.Value) : "—")</dd>
             </div>
         </dl>
 
@@ -77,12 +65,13 @@
                   class="mt-5 pt-5 border-t border-stone-200/80 space-y-3">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <input type="hidden" name="formToken" value="@token" />
                 <div>
                     <label for="notes" class="block text-xs font-medium text-stone-800 mb-1.5">Resolution notes</label>
                     <textarea id="notes" name="notes" rows="3" placeholder="What fixed it?"
                               class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]"></textarea>
                 </div>
-                <button type="submit" data-confirm-title="Mark this report as resolved?" data-confirm-text="It will move to Resolved." data-confirm-label="Mark resolved" class="bg-[#3F5C48] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#334937] transition cursor-pointer">Mark resolved</button>
+                <button type="submit" data-busy="Saving..." data-confirm-title="Mark this report as resolved?" data-confirm-text="It will move to Resolved." data-confirm-label="Mark resolved" class="bg-[#3F5C48] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#334937] transition cursor-pointer">Mark resolved</button>
             </form>
         }
         else
@@ -91,17 +80,37 @@
                   class="mt-5 pt-5 border-t border-stone-200/80">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="returnUrl" value="@returnUrl" />
-                <button type="submit" data-confirm-title="Reopen this report?" data-confirm-text="It will go back to Open and the resolution notes will be cleared." data-confirm-label="Reopen" class="bg-white border border-stone-200 text-stone-700 text-xs font-semibold px-4 py-2 rounded-lg hover:bg-stone-50 transition cursor-pointer">Reopen</button>
+                <input type="hidden" name="formToken" value="@token" />
+                <button type="submit" data-busy="Saving..." data-confirm-title="Reopen this report?" data-confirm-text="It will go back to Open and the resolution notes will be cleared." data-confirm-label="Reopen" class="bg-white border border-stone-200 text-stone-700 text-xs font-semibold px-4 py-2 rounded-lg hover:bg-stone-50 transition cursor-pointer">Reopen</button>
             </form>
         }
 
+        @if (Model.IsArchived)
+        {
+            <p class="mt-5 pt-5 border-t border-stone-200/80 text-xs font-semibold text-stone-500">@("Archived" + (string.IsNullOrWhiteSpace(Model.ArchiveReason) ? "" : ": " + Model.ArchiveReason))</p>
+        }
         @if (User.IsInRole(StaffRoles.Admin))
         {
-            <form method="post" asp-controller="Reports" asp-action="Remove" asp-route-id="@Model.Id" class="mt-5 pt-5 border-t border-stone-200/80">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="returnUrl" value="@Url.Action("Index", "Reports")" />
-                <button type="submit" data-confirm-title="Remove this report?" data-confirm-text="This cannot be undone." data-confirm-label="Remove" data-confirm-danger="true" class="bg-[#B84A27] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#9C3D20] transition cursor-pointer">Remove</button>
-            </form>
+            @if (!Model.IsArchived)
+            {
+                <form method="post" asp-controller="Reports" asp-action="Archive" asp-route-id="@Model.Id" class="mt-5 pt-5 border-t border-stone-200/80 space-y-3">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@Url.Action("Index", "Reports")" />
+                    <input type="hidden" name="formToken" value="@token" />
+                    <div><label for="details-archive-reason" class="block text-xs font-medium text-stone-800 mb-1.5">Archive reason (optional)</label>
+                    <input id="details-archive-reason" name="archiveReason" type="text" maxlength="120" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" /></div>
+                    <button type="submit" data-busy="Saving..." data-confirm-title="Archive this report?" data-confirm-text="This record is kept and can be restored. It will be hidden from lists." data-confirm-label="Archive" data-confirm-danger="true" class="bg-[#B84A27] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#9C3D20] transition cursor-pointer">Archive</button>
+                </form>
+            }
+            else
+            {
+                <form method="post" asp-controller="Reports" asp-action="Restore" asp-route-id="@Model.Id" class="mt-5 pt-5 border-t border-stone-200/80">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <input type="hidden" name="formToken" value="@token" />
+                    <button type="submit" data-busy="Saving..." data-confirm-title="Restore this report?" data-confirm-text="It will become active again." data-confirm-label="Restore" data-confirm-green="true" class="bg-[#3F5C48] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#334937] transition cursor-pointer">Restore</button>
+                </form>
+            }
         }
     </section>
 </div>

@@ -1,0 +1,17 @@
+@using AutoBooks.ViewModels.Admin
+@model AuditLogListViewModel
+<section id="results" class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
+<div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+<thead><tr class="bg-[#F4F3EC] border-b border-stone-200/80 text-[10px] font-bold tracking-wider uppercase text-stone-500"><th class="py-3 px-6">When</th><th class="py-3 px-4">Staff</th><th class="py-3 px-4">Action</th><th class="py-3 px-4">Entity</th><th class="py-3 px-6">Details</th></tr></thead>
+<tbody class="divide-y divide-stone-200/70 text-xs">
+@if (Model.Logs.Count == 0) { <tr><td colspan="5" class="py-10 px-6 text-center text-stone-500">No audit entries recorded yet.</td></tr> }
+else { foreach (var log in Model.Logs) {
+<tr><td class="py-3.5 px-6 text-stone-500 whitespace-nowrap"><time datetime="@PhilippineTime.Iso(log.CreatedAt)">@DisplayDateTime.List(log.CreatedAt)</time></td><td class="py-3.5 px-4 font-medium text-stone-900">@log.ActorName</td><td class="py-3.5 px-4 text-stone-700">@log.Action.ToDisplayName()</td><td class="py-3.5 px-4 text-stone-500">@log.EntityType.ToEntityDisplayName()</td><td class="py-3.5 px-6 text-stone-600">@log.Details</td></tr> } }
+</tbody></table></div>
+<div class="px-6 py-3.5 border-t border-stone-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs"><p class="text-stone-500">Showing @(Model.FirstIndex)-@(Model.LastIndex) of @Model.TotalCount</p>
+@if (Model.TotalPages > 1) { <div class="flex flex-wrap items-center gap-2">
+@if (Model.HasPrevious) { <a asp-controller="AuditLogs" asp-action="Index" asp-route-actionFilter="@Model.ActionFilter" asp-route-entityFilter="@Model.EntityTypeFilter" asp-route-page="@(Model.Page - 1)" data-partial="#results" data-partial-link class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a> }
+@for (var number = 1; number <= Model.TotalPages; number++) { <a asp-controller="AuditLogs" asp-action="Index" asp-route-actionFilter="@Model.ActionFilter" asp-route-entityFilter="@Model.EntityTypeFilter" asp-route-page="@number" data-partial="#results" data-partial-link class="px-3 py-1.5 rounded-lg border font-medium transition @(number == Model.Page ? "bg-[#3F5C48] text-white border-[#3F5C48]" : "border-stone-200 text-stone-700 hover:bg-stone-50")">@number</a> }
+@if (Model.HasNext) { <a asp-controller="AuditLogs" asp-action="Index" asp-route-actionFilter="@Model.ActionFilter" asp-route-entityFilter="@Model.EntityTypeFilter" asp-route-page="@(Model.Page + 1)" data-partial="#results" data-partial-link class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a> }
+</div> }
+</div></section>

@@ -1,0 +1,67 @@
+@model AutoBooks.ViewModels.Discover.BookSearchViewModel
+<div id="results" class="min-w-0">
+    <div class="flex items-center justify-between mb-6 gap-4">
+        <div>
+            <h2 class="font-serif text-2xl text-stone-900">On our shelves</h2>
+            <p class="text-xs text-stone-500 mt-0.5">
+                Showing @(Model.FirstIndex)-@(Model.LastIndex) of @Model.TotalCount @(Model.TotalCount == 1 ? "book" : "books")
+                @if (!string.IsNullOrEmpty(Model.Query)) { <span>matching “@Model.Query”</span> }
+            </p>
+        </div>
+        @if (Model.HasFilters) { <a href="/Discover" class="text-xs font-semibold text-[#3F5C48] hover:underline shrink-0">Clear all</a> }
+    </div>
+    @if (Model.Results.Count == 0)
+    {
+        <div class="bg-white border border-stone-200/90 rounded-2xl p-10 text-center">
+            <p class="font-semibold text-stone-900">No books matched</p>
+            <p class="text-sm text-stone-500 mt-1">Try a shorter search, or reset your filters.</p>
+            <a href="/Discover" class="inline-block mt-4 bg-[#3F5C48] text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-[#334937]">Show all books</a>
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+            @foreach (var book in Model.Results)
+            {
+                <a href="/Discover/Details/@book.Id" class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col hover:shadow-sm transition">
+                    <div class="bg-[#E9ECE6] h-48 flex items-center justify-center p-4">
+                        @if (!string.IsNullOrEmpty(book.CoverUrl))
+                        {
+                            <img src="@book.CoverUrl" alt="@book.Title" width="112" height="160" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/media/book-placeholder.svg';" class="h-40 w-28 object-cover rounded-r-md rounded-l-xs shadow-md" />
+                        }
+                        else
+                        {
+                            <span class="w-28 h-40 bg-[#3B4A3B] rounded-r-md rounded-l-xs shadow-md p-3 flex flex-col justify-between text-white border-l-4 border-[#2A362A]">
+                                <span class="font-serif text-[11px] leading-tight uppercase tracking-wide text-stone-200 line-clamp-4">@book.Title</span>
+                                <span class="text-[7px] uppercase tracking-widest text-stone-400 line-clamp-2">@book.AuthorsText</span>
+                            </span>
+                        }
+                    </div>
+                    <div class="p-4 flex flex-col flex-1 justify-between gap-3">
+                        <div>
+                            <h3 class="font-semibold text-sm text-stone-900 line-clamp-1">@book.Title</h3>
+                            <p class="text-xs text-stone-600 mt-0.5 line-clamp-1">@book.AuthorsText</p>
+                            <p class="text-[11px] text-stone-400 mt-0.5">@(book.PublishedYear > 0 ? book.PublishedYear.ToString() : "—")@if (!string.IsNullOrEmpty(book.Genre)) { <span> · @book.Genre</span> }</p>
+                        </div>
+                        @if (book.IsAvailable)
+                        {
+                            <p class="flex items-center gap-1.5 text-xs font-medium text-emerald-700"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>@book.AvailabilityText</p>
+                        }
+                        else
+                        {
+                            <p class="flex items-center gap-1.5 text-xs font-medium text-stone-500"><span class="w-1.5 h-1.5 rounded-full bg-stone-400"></span>@book.AvailabilityText</p>
+                        }
+                    </div>
+                </a>
+            }
+        </div>
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="flex flex-wrap items-center justify-center gap-2 mt-8 text-xs">
+                @if (Model.HasPrevious) { <a asp-controller="Discover" asp-action="Index" asp-route-q="@Model.Query" asp-route-author="@Model.Author" asp-route-genre="@Model.Genre" asp-route-language="@Model.Language" asp-route-sort="@Model.Sort" asp-route-page="@(Model.Page - 1)" data-partial="#results" data-partial-link class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a> }
+                @for (var number = 1; number <= Model.TotalPages; number++) { <a asp-controller="Discover" asp-action="Index" asp-route-q="@Model.Query" asp-route-author="@Model.Author" asp-route-genre="@Model.Genre" asp-route-language="@Model.Language" asp-route-sort="@Model.Sort" asp-route-page="@number" data-partial="#results" data-partial-link class="px-3 py-1.5 rounded-lg border font-medium transition @(number == Model.Page ? "bg-[#3F5C48] text-white border-[#3F5C48]" : "border-stone-200 text-stone-700 hover:bg-stone-50")">@number</a> }
+                @if (Model.HasNext) { <a asp-controller="Discover" asp-action="Index" asp-route-q="@Model.Query" asp-route-author="@Model.Author" asp-route-genre="@Model.Genre" asp-route-language="@Model.Language" asp-route-sort="@Model.Sort" asp-route-page="@(Model.Page + 1)" data-partial="#results" data-partial-link class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a> }
+            </nav>
+        }
+    }
+</div>

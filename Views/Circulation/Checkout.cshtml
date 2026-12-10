@@ -4,12 +4,17 @@
 @{
     Layout = "_LibrarianLayout";
     ViewData["Title"] = "Check out a book";
+    var ms = ViewData.ModelState;
+    var showNew = Model.CreateBorrower
+        || (ms.TryGetValue("FullName", out var fn) && fn.Errors.Count > 0)
+        || (ms.TryGetValue("Course", out var cr) && cr.Errors.Count > 0)
+        || (ms.TryGetValue("Contact", out var ct) && ct.Errors.Count > 0);
 }
 
 <div class="space-y-6 max-w-2xl">
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Circulation / Check out</p>
-        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@DisplayDateTime.Date(DateTime.UtcNow)</p>
     </div>
 
     <div>
@@ -17,8 +22,10 @@
         <p class="text-sm text-stone-600 mt-1.5">Enter the student ID and the book's ISBN. The due date comes from library settings.</p>
     </div>
 
-    <form method="post" asp-controller="Circulation" asp-action="Checkout" class="bg-white border border-stone-200/90 rounded-2xl p-6 space-y-4">
+    <form method="post" asp-controller="Circulation" asp-action="Checkout" class="bg-white border border-stone-200/90 rounded-2xl p-6 space-y-4" id="checkout-form">
         @await Html.PartialAsync("_Alerts")
+        <input type="hidden" asp-for="FormToken" />
+        <input type="hidden" asp-for="SelectedBookId" />
 
         @if (!string.IsNullOrEmpty(Model.ExistingName))
         {
@@ -57,13 +64,15 @@
 
         <div>
             <label asp-for="StudentId" class="block text-xs font-medium text-stone-800 mb-1.5">Student ID</label>
-            <input asp-for="StudentId" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+            <input asp-for="StudentId" inputmode="numeric" autocomplete="off" maxlength="11" pattern="[0-9]*" placeholder="@StudentId.Placeholder" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+            <p class="text-[11px] text-stone-500 mt-1">@StudentId.Hint</p>
             <span asp-validation-for="StudentId" class="block text-[11px] text-[#B84A27] mt-1"></span>
         </div>
 
         <div>
             <label asp-for="Isbn" class="block text-xs font-medium text-stone-800 mb-1.5">Book ISBN</label>
-            <input asp-for="Isbn" placeholder="Scan or type a 10 or 13 digit ISBN" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+            <input asp-for="Isbn" placeholder="Scan or type a book title or a 10 or 13 digit ISBN" autocomplete="off" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+            <ul id="book-suggestions" class="bg-white border border-stone-200 rounded-xl mt-1 overflow-hidden" hidden></ul>
             <span asp-validation-for="Isbn" class="block text-[11px] text-[#B84A27] mt-1"></span>
         </div>
 
@@ -73,27 +82,87 @@
                 <span>This student is new — add them now</span>
             </label>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label asp-for="FullName" class="block text-xs font-medium text-stone-800 mb-1.5">New borrower name</label>
-                    <input asp-for="FullName" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
-                    <span asp-validation-for="FullName" class="block text-[11px] text-[#B84A27] mt-1"></span>
+            <div id="new-borrower-fields" class="space-y-4" hidden="@(showNew ? null : "hidden")">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label asp-for="FullName" class="block text-xs font-medium text-stone-800 mb-1.5">New borrower name</label>
+                        <input asp-for="FullName" data-name class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+                        <span asp-validation-for="FullName" class="block text-[11px] text-[#B84A27] mt-1"></span>
+                    </div>
+                    <div>
+                        <label asp-for="Course" class="block text-xs font-medium text-stone-800 mb-1.5">Course</label>
+                        <select asp-for="Course" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+                            <option value="">Select course</option>
+                            @foreach (var course in Model.CourseOptions) { <option value="@course" selected="@(string.Equals(course, Model.Course, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@course</option> }
+                            @if (!string.IsNullOrWhiteSpace(Model.Course) && !Model.CourseOptions.Contains(Model.Course)) { <option value="@Model.Course" selected="selected">@Model.Course</option> }
+                        </select>
+                    </div>
                 </div>
-                <div>
-                    <label asp-for="Course" class="block text-xs font-medium text-stone-800 mb-1.5">Course</label>
-                    <input asp-for="Course" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
-                </div>
-            </div>
 
-            <div>
-                <label asp-for="Contact" class="block text-xs font-medium text-stone-800 mb-1.5">Contact</label>
-                <input asp-for="Contact" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+                <div>
+                    <label asp-for="Contact" class="block text-xs font-medium text-stone-800 mb-1.5">Contact</label>
+                    <input asp-for="Contact" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+                </div>
             </div>
         </div>
 
         <div class="flex items-center gap-3 pt-2">
-            <button type="submit" class="bg-[#3F5C48] text-white text-sm font-semibold px-6 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">Check out</button>
+            <button type="submit" data-busy="Checking out..." class="bg-[#3F5C48] text-white text-sm font-semibold px-6 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">Check out</button>
             <a asp-controller="Circulation" asp-action="Index" class="text-xs font-semibold text-stone-600 hover:underline">Cancel</a>
         </div>
     </form>
+    <script>
+        (function () {
+            var sid = document.getElementById('StudentId');
+            if (sid) sid.addEventListener('input', function () { sid.value = sid.value.replace(/[^0-9]/g, ''); });
+            var newBox = document.getElementById('CreateBorrower');
+            var newFields = document.getElementById('new-borrower-fields');
+            if (newBox && newFields) {
+                newBox.addEventListener('change', function () { newFields.hidden = !newBox.checked; });
+            }
+            var isbn = document.getElementById('Isbn');
+            var list = document.getElementById('book-suggestions');
+            var hidden = document.getElementById('SelectedBookId');
+            if (!isbn || !list || !hidden) return;
+            var timer = null, ctrl = null, lastQuery = '';
+            function show(items) {
+                list.innerHTML = '';
+                if (!items.length) { list.hidden = true; return; }
+                items.forEach(function (b) {
+                    var li = document.createElement('li');
+                    li.className = 'px-3.5 py-2.5 flex items-center gap-3 text-sm hover:bg-stone-50 cursor-pointer border-b border-stone-100 last:border-0';
+                    var img = document.createElement('img');
+                    img.width = 32; img.height = 48; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
+                    img.className = 'w-8 h-12 object-cover rounded';
+                    img.onerror = function () { img.onerror = null; img.src = '/media/book-placeholder.svg'; };
+                    img.src = b.coverUrl || '/media/book-placeholder.svg';
+                    var span = document.createElement('span');
+                    span.textContent = b.title + (b.authors ? ' — ' + b.authors : '') + (b.available > 0 ? '' : ' (Not available)');
+                    li.appendChild(img); li.appendChild(span);
+                    li.addEventListener('mousedown', function (e) { e.preventDefault(); hidden.value = b.id; isbn.value = b.isbn || b.title; list.hidden = true; });
+                    list.appendChild(li);
+                });
+                list.hidden = false;
+            }
+            isbn.addEventListener('input', function () {
+                hidden.value = ''; clearTimeout(timer);
+                var q = isbn.value.trim();
+                // A number is only a book lookup when it is 10 or 13 digits; other
+                // lengths (half-pasted ISBNs) never send a request.
+                if (/^\d+$/.test(q) && q.length !== 10 && q.length !== 13) { list.hidden = true; lastQuery = ''; return; }
+                if (q.length < 2) { list.hidden = true; lastQuery = ''; return; }
+                if (q === lastQuery) return;   // same text pasted again: no second request
+                timer = setTimeout(function () {
+                    if (ctrl) ctrl.abort();
+                    ctrl = new AbortController();
+                    lastQuery = q;
+                    fetch('/Circulation/BookSuggestions?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' }, signal: ctrl.signal })
+                        .then(function (r) { return r.ok ? r.json() : []; })
+                        .then(show)
+                        .catch(function () { });
+                }, 300);
+            });
+            isbn.addEventListener('blur', function () { setTimeout(function () { list.hidden = true; }, 150); });
+        })();
+    </script>
 </div>

@@ -19,7 +19,7 @@
 
 <body class="login-page bg-[#FAF8F5] text-stone-900 min-h-screen flex items-center justify-center px-4 py-10">
 
-    <video class="login-video" autoplay muted loop playsinline preload="auto" aria-hidden="true">
+    <video class="login-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true">
         <source src="/media/login-bg.webm" type="video/webm" />
         <source src="/media/login-bg.mp4" type="video/mp4" />
     </video>
@@ -34,19 +34,32 @@
             <div>
                 <h1 class="font-serif text-xl text-stone-900 text-center">Sign in to manage the library</h1>
                 <p class="text-[11px] text-stone-500 mt-1 text-center">Only librarian and administrator accounts can enter.</p>
+                @{
+                    var formError = ViewData.ModelState[string.Empty]?.Errors
+                        .Select(e => e.ErrorMessage)
+                        .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
+                }
+                @if (!string.IsNullOrWhiteSpace(formError))
+                {
+                    <p role="alert" class="text-xs text-[#B84A27] text-center mt-2">@formError</p>
+                }
             </div>
 
-            <form method="post" asp-controller="Account" asp-action="Login" class="space-y-4">
+            <form method="post" asp-controller="Account" asp-action="Login" class="space-y-4" id="login-form">
                 @Html.AntiForgeryToken()
                 <input type="hidden" asp-for="ReturnUrl" />
-
-        @await Html.PartialAsync("_Alerts")
 
                 <div>
                     <label asp-for="Email" class="block text-xs font-medium text-stone-800 mb-1.5">Staff email</label>
                     <input asp-for="Email" type="email" autocomplete="username" autofocus placeholder="you@library.ph"
                            class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm text-stone-800 focus:outline-none focus:border-[#3F5C48]" />
-                    <span asp-validation-for="Email" class="block text-[11px] text-[#B84A27] mt-1"></span>
+                    @{
+                        var emailError = ViewData.ModelState["Email"]?.Errors.FirstOrDefault()?.ErrorMessage;
+                    }
+                    @if (!string.IsNullOrWhiteSpace(emailError))
+                    {
+                        <span class="block text-[11px] text-[#B84A27] mt-1">@emailError</span>
+                    }
                 </div>
 
                 <div>
@@ -65,7 +78,13 @@
                             </svg>
                         </button>
                     </div>
-                    <span asp-validation-for="Password" class="block text-[11px] text-[#B84A27] mt-1"></span>
+                    @{
+                        var passwordError = ViewData.ModelState["Password"]?.Errors.FirstOrDefault()?.ErrorMessage;
+                    }
+                    @if (!string.IsNullOrWhiteSpace(passwordError))
+                    {
+                        <span class="block text-[11px] text-[#B84A27] mt-1">@passwordError</span>
+                    }
                 </div>
 
                 <div class="flex items-center justify-between gap-2">
@@ -79,7 +98,7 @@
                     </a>
                 </div>
 
-                <button type="submit"
+                <button type="submit" data-busy="Signing in..."
                         class="w-full bg-[#3F5C48] text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">
                     Sign in
                 </button>
@@ -97,6 +116,7 @@
         </section>
     </div>
 
-    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
+    <script src="~/js/app.js" asp-append-version="true" defer></script>
 </body>
 </html>

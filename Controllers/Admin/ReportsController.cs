@@ -4,6 +4,7 @@ using AutoBooks.Services;
 using AutoBooks.ViewModels.Admin;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using System.Text.RegularExpressions;
@@ -12,21 +13,30 @@ namespace AutoBooks.Controllers.Admin
 {
     public class ReportsController : AdminControllerBase
     {
-        public ReportsController(MongoDBContext db) : base(db)
+        private readonly FormTokenService _tokens;
+
+        public ReportsController(MongoDBContext db, FormTokenService tokens) : base(db)
         {
+            _tokens = tokens;
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? status, string? severity, int page = 1)
+        [EnableRateLimiting("staff-search")]
+        public async Task<IActionResult> Index(string? status, string? severity, string? show, int page = 1)
         {
             var model = new ErrorReportListViewModel
             {
                 StatusFilter = status ?? string.Empty,
                 SeverityFilter = severity ?? string.Empty,
-                Page = page < 1 ? 1 : page
+                Show = ArchiveView.Normalize(show),
+                Page = SearchLimits.CapPage(page)
             };
 
             var filters = new List<FilterDefinition<ErrorReports>>();
+            if (model.Show == ArchiveView.Active)
+                filters.Add(Builders<ErrorReports>.Filter.Ne(r => r.IsArchived, true));
+            else if (model.Show == ArchiveView.Archived)
+                filters.Add(Builders<ErrorReports>.Filter.Eq(r => r.IsArchived, true));
 
             if (!string.IsNullOrEmpty(model.StatusFilter))
             {
@@ -71,10 +81,16 @@ namespace AutoBooks.Controllers.Admin
                 ReporterName = r.ReporterName,
                 CreatedAt = r.CreatedAt,
                 ResolvedAt = r.ResolvedAt,
-                ResolvedBy = r.ResolvedBy
+                ResolvedBy = r.ResolvedBy,
+                IsArchived = r.IsArchived,
+                ArchiveReason = r.ArchiveReason
             }).ToList();
 
-            return View(model);
+            foreach (var report in model.Reports)
+                report.RowFormToken = await _tokens.IssueAsync();
+
+            ViewData["FormToken"] = await _tokens.IssueAsync();
+            return await PartialHelper.PartialOrView(this, "_ReportsResults", model);
         }
 
         [HttpGet]
@@ -92,8 +108,10 @@ namespace AutoBooks.Controllers.Admin
                 return NotFound();
             }
 
+            ViewData["FormToken"] = await _tokens.IssueAsync();
             return View(new ErrorReportDetailsViewModel
             {
+                FormToken = await _tokens.IssueAsync(),
                 Id = report.Id,
                 Title = report.Title,
                 Description = report.Description,
@@ -103,20 +121,29 @@ namespace AutoBooks.Controllers.Admin
                 CreatedAt = report.CreatedAt,
                 ResolvedAt = report.ResolvedAt,
                 ResolvedBy = report.ResolvedBy,
-                ResolutionNotes = report.ResolutionNotes
+                ResolutionNotes = report.ResolutionNotes,
+                IsArchived = report.IsArchived,
+                ArchiveReason = report.ArchiveReason
             });
         }
 
         [HttpGet]
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
-            return View(new ErrorReportCreateViewModel());
+            return View(new ErrorReportCreateViewModel { FormToken = await _tokens.IssueAsync() });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(ErrorReportCreateViewModel model)
         {
+            if (!await _tokens.TryConsumeAsync(model.FormToken))
+            {
+                TempData["ReportsMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+            model.FormToken = await _tokens.IssueAsync();
+
             model.Title = BookFormValidator.Collapse(model.Title);
             model.Description = (model.Description ?? string.Empty).Trim();
             if (model.Title.Length < 3 || model.Title.Length > 120 || !model.Title.Any(char.IsLetterOrDigit))
@@ -145,8 +172,14 @@ namespace AutoBooks.Controllers.Admin
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Resolve(string id, string? notes, string? returnUrl)
+        public async Task<IActionResult> Resolve(string id, string? notes, string? returnUrl, string? formToken)
         {
+            if (!await _tokens.TryConsumeAsync(formToken))
+            {
+                TempData["ReportsMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+
             if (!ObjectId.TryParse(id, out var reportId))
             {
                 return NotFound();
@@ -184,8 +217,14 @@ namespace AutoBooks.Controllers.Admin
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Reopen(string id, string? returnUrl)
+        public async Task<IActionResult> Reopen(string id, string? returnUrl, string? formToken)
         {
+            if (!await _tokens.TryConsumeAsync(formToken))
+            {
+                TempData["ReportsMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+
             if (!ObjectId.TryParse(id, out var reportId))
             {
                 return NotFound();
@@ -229,8 +268,14 @@ namespace AutoBooks.Controllers.Admin
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = StaffRoles.Admin)]
-        public async Task<IActionResult> Remove(string id, string? returnUrl)
+        public async Task<IActionResult> Archive(string id, string? returnUrl, string? formToken, string? archiveReason)
         {
+            if (!await _tokens.TryConsumeAsync(formToken))
+            {
+                TempData["ReportsMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+
             if (!ObjectId.TryParse(id, out var reportId))
             {
                 return NotFound();
@@ -245,16 +290,66 @@ namespace AutoBooks.Controllers.Admin
 
             var title = report.Title;
             var lastStatus = report.Status;
+            var reason = string.IsNullOrWhiteSpace(archiveReason) ? null : archiveReason.Trim();
 
-            await Db.ErrorReports.DeleteOneAsync(r => r.Id == report.Id);
+            await Db.ErrorReports.UpdateOneAsync(r => r.Id == report.Id, Builders<ErrorReports>.Update
+                .Set(r => r.IsArchived, true)
+                .Set(r => r.ArchivedAt, DateTime.UtcNow)
+                .Set(r => r.ArchivedBy, StaffName)
+                .Set(r => r.ArchiveReason, reason));
 
             await WriteAuditAsync(
-                AuditActions.ReportRemoved,
+                AuditActions.ReportArchived,
                 AuditEntities.ErrorReport,
                 report.Id,
-                $"{title} (last status: {lastStatus})");
+                $"{title} (last status: {lastStatus})" + (reason is null ? string.Empty : $" (reason: {reason})"));
 
-            TempData["ReportsMessage"] = "Report removed.";
+            TempData["ReportsMessage"] = "Report archived.";
+
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = StaffRoles.Admin)]
+        public async Task<IActionResult> Restore(string id, string? returnUrl, string? formToken)
+        {
+            if (!await _tokens.TryConsumeAsync(formToken))
+            {
+                TempData["ReportsMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (!ObjectId.TryParse(id, out var reportId))
+            {
+                return NotFound();
+            }
+
+            var report = await Db.ErrorReports.Find(r => r.Id == reportId).FirstOrDefaultAsync();
+
+            if (report is null)
+            {
+                return NotFound();
+            }
+
+            await Db.ErrorReports.UpdateOneAsync(r => r.Id == report.Id, Builders<ErrorReports>.Update
+                .Set(r => r.IsArchived, false)
+                .Set(r => r.ArchivedAt, (DateTime?)null)
+                .Set(r => r.ArchivedBy, (string?)null)
+                .Set(r => r.ArchiveReason, (string?)null));
+
+            await WriteAuditAsync(
+                AuditActions.ReportRestored,
+                AuditEntities.ErrorReport,
+                report.Id,
+                report.Title);
+
+            TempData["ReportsMessage"] = "Report restored.";
 
             if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
             {

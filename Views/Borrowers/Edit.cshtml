@@ -1,3 +1,4 @@
+@using AutoBooks.Services
 @using AutoBooks.ViewModels.Borrowers
 @model BorrowerFormViewModel
 
@@ -9,7 +10,7 @@
 <div class="space-y-6 max-w-2xl">
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Borrowers / Edit</p>
-        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@DisplayDateTime.Date(DateTime.UtcNow)</p>
     </div>
 
     <div>
@@ -19,30 +20,33 @@
 
     <form method="post" asp-controller="Borrowers" asp-action="Edit" class="bg-white border border-stone-200/90 rounded-2xl p-6 space-y-4">
         <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="FormToken" />
 
         @await Html.PartialAsync("_Alerts")
 
         <div>
             <label asp-for="FullName" class="block text-xs font-medium text-stone-800 mb-1.5">Full name</label>
-            <input asp-for="FullName" required minlength="2" maxlength="100" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+            <input asp-for="FullName" data-name required minlength="2" maxlength="100" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
             <span asp-validation-for="FullName" class="block text-[11px] text-[#B84A27] mt-1"></span>
         </div>
 
         <div>
             <label asp-for="StudentId" class="block text-xs font-medium text-stone-800 mb-1.5">Student ID</label>
-            <input asp-for="StudentId" required minlength="3" maxlength="20" pattern="[A-Za-z0-9\-]+" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+            <input asp-for="StudentId" required inputmode="numeric" autocomplete="off" maxlength="11" minlength="11" pattern="[0-9]{11}" placeholder="@StudentId.Placeholder" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+            <p class="text-[11px] text-stone-500 mt-1">@StudentId.Hint</p>
             <span asp-validation-for="StudentId" class="block text-[11px] text-[#B84A27] mt-1"></span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
                 <label asp-for="Course" class="block text-xs font-medium text-stone-800 mb-1.5">Course</label>
-                <input asp-for="Course" maxlength="100" class= bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+                <select asp-for="Course" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48] cursor-pointer"><option value="">Select course</option>@foreach (var course in Model.CourseOptions) { <option value="@course" selected="@(string.Equals(course, Model.Course, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@course</option> }@if (!string.IsNullOrWhiteSpace(Model.Course) && !Model.CourseOptions.Contains(Model.Course)) { <option value="@Model.Course" selected="selected">@Model.Course</option> }</select>
                 <span asp-validation-for="Course" class="block text-[11px] text-[#B84A27] mt-1"></span>
             </div>
             <div>
                 <label asp-for="Contact" class="block text-xs font-medium text-stone-800 mb-1.5">Contact</label>
-                <input asp-for="Contact" maxlength="254" class= bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+                <input asp-for="Contact" type="tel" inputmode="numeric" autocomplete="off" maxlength="13" pattern="(\+639|09)[0-9]{9}" placeholder="@ContactNumber.Placeholder" title="Example: 09193249424 or +639193249424" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+                <p class="text-[11px] text-stone-500 mt-1">@ContactNumber.Hint</p>
                 <span asp-validation-for="Contact" class="block text-[11px] text-[#B84A27] mt-1"></span>
             </div>
         </div>
@@ -56,7 +60,7 @@
         </div>
 
         <div class="flex items-center gap-3 pt-2">
-            <button type="submit" class="bg-[#3F5C48] text-white text-sm font-semibold px-6 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">Save changes</button>
+            <button type="submit" data-busy="Saving..." class="bg-[#3F5C48] text-white text-sm font-semibold px-6 py-3 rounded-xl hover:bg-[#334937] transition cursor-pointer">Save changes</button>
             <a asp-controller="Borrowers" asp-action="Index" class="text-xs font-semibold text-stone-600 hover:underline">Cancel</a>
         </div>
     </form>

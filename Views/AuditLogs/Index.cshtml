@@ -10,7 +10,7 @@
 <div class="space-y-6">
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Audit log</p>
-        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@DisplayDateTime.Date(DateTime.UtcNow)</p>
     </div>
 
     <div>
@@ -18,22 +18,22 @@
         <p class="text-sm text-stone-600 mt-1.5">All recorded staff actions.</p>
     </div>
 
-    <form method="get" asp-controller="AuditLogs" asp-action="Index" class="flex flex-col sm:flex-row gap-3">
-        <select name="actionFilter" onchange="this.form.submit()" aria-label="Filter by action"
+    <form method="get" asp-controller="AuditLogs" asp-action="Index" data-partial="#results" class="flex flex-col sm:flex-row gap-3">
+        <select name="actionFilter" aria-label="Filter by action"
                 class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-700 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
             <option value="">All actions</option>
             @foreach (var action in Model.Actions)
             {
-                <option value="@action" selected="@(action == Model.ActionFilter)">@action.ToDisplayName()</option>
+                <option value="@action" selected="@(action == Model.ActionFilter ? "selected" : null)">@action.ToDisplayName()</option>
             }
         </select>
 
-        <select name="entityFilter" onchange="this.form.submit()" aria-label="Filter by entity"
+        <select name="entityFilter" aria-label="Filter by entity"
                 class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-700 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
             <option value="">All entities</option>
             @foreach (var entity in Model.Entities)
             {
-                <option value="@entity" selected="@(entity == Model.EntityTypeFilter)">@entity.ToEntityDisplayName()</option>
+                <option value="@entity" selected="@(entity == Model.EntityTypeFilter ? "selected" : null)">@entity.ToEntityDisplayName()</option>
             }
         </select>
 
@@ -47,72 +47,5 @@
         </a>
     </form>
 
-    <section class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-                <thead>
-                    <tr class="bg-[#F4F3EC] border-b border-stone-200/80 text-[10px] font-bold tracking-wider uppercase text-stone-500">
-                        <th class="py-3 px-6">When</th>
-                        <th class="py-3 px-4">Staff</th>
-                        <th class="py-3 px-4">Action</th>
-                        <th class="py-3 px-4">Entity</th>
-                        <th class="py-3 px-6">Details</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-stone-200/70 text-xs">
-                    @if (Model.Logs.Count == 0)
-                    {
-                        <tr>
-                            <td colspan="5" class="py-10 px-6 text-center text-stone-500">No audit entries recorded yet.</td>
-                        </tr>
-                    }
-                    else
-                    {
-                        foreach (var log in Model.Logs)
-                        {
-                            <tr>
-                                <td class="py-3.5 px-6 text-stone-500 whitespace-nowrap">@PhilippineTime.FromUtc(log.CreatedAt).ToString("MMM d, HH:mm")</td>
-                                <td class="py-3.5 px-4 font-medium text-stone-900">@log.ActorName</td>
-                                <td class="py-3.5 px-4 text-stone-700">@log.Action.ToDisplayName()</td>
-                                <td class="py-3.5 px-4 text-stone-500">@log.EntityType.ToEntityDisplayName()</td>
-                                <td class="py-3.5 px-6 text-stone-600">@log.Details</td>
-                            </tr>
-                        }
-                    }
-                </tbody>
-            </table>
-        </div>
-
-        <div class="px-6 py-3.5 border-t border-stone-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-            <p class="text-stone-500">
-                Showing @(Model.FirstIndex)-@(Model.LastIndex) of @Model.TotalCount @(Model.TotalCount == 1 ? "entry" : "entries")
-            </p>
-
-            @if (Model.TotalPages > 1)
-            {
-                <div class="flex flex-wrap items-center gap-2">
-                    @if (Model.HasPrevious)
-                    {
-                        <a asp-controller="AuditLogs" asp-action="Index"
-                           asp-route-actionFilter="@Model.ActionFilter" asp-route-entityFilter="@Model.EntityTypeFilter" asp-route-page="@(Model.Page - 1)"
-                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a>
-                    }
-
-                    @for (var number = 1; number <= Model.TotalPages; number++)
-                    {
-                        <a asp-controller="AuditLogs" asp-action="Index"
-                           asp-route-actionFilter="@Model.ActionFilter" asp-route-entityFilter="@Model.EntityTypeFilter" asp-route-page="@number"
-                           class="px-3 py-1.5 rounded-lg border font-medium transition @(number == Model.Page ? "bg-[#3F5C48] text-white border-[#3F5C48]" : "border-stone-200 text-stone-700 hover:bg-stone-50")">@number</a>
-                    }
-
-                    @if (Model.HasNext)
-                    {
-                        <a asp-controller="AuditLogs" asp-action="Index"
-                           asp-route-actionFilter="@Model.ActionFilter" asp-route-entityFilter="@Model.EntityTypeFilter" asp-route-page="@(Model.Page + 1)"
-                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a>
-                    }
-                </div>
-            }
-        </div>
-    </section>
+    @await Html.PartialAsync("_AuditResults", Model)
 </div>

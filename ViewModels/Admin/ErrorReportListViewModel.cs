@@ -6,6 +6,7 @@ public class ErrorReportListViewModel
 {
     public string StatusFilter { get; set; } = string.Empty;
     public string SeverityFilter { get; set; } = string.Empty;
+    public string Show { get; set; } = "active";
 
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 25;
@@ -32,10 +33,14 @@ public class ErrorReportRowViewModel
     public DateTime CreatedAt { get; set; }
     public DateTime? ResolvedAt { get; set; }
     public string? ResolvedBy { get; set; }
+    public string RowFormToken { get; set; } = string.Empty;
+    public bool IsArchived { get; set; }
+    public string? ArchiveReason { get; set; }
 }
 
 public class ErrorReportDetailsViewModel
 {
+    public string FormToken { get; set; } = string.Empty;
     public ObjectId Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
@@ -46,4 +51,6 @@ public class ErrorReportDetailsViewModel
     public DateTime? ResolvedAt { get; set; }
     public string? ResolvedBy { get; set; }
     public string? ResolutionNotes { get; set; }
+    public bool IsArchived { get; set; }
+    public string? ArchiveReason { get; set; }
 }

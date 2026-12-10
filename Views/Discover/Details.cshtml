@@ -10,7 +10,7 @@
         <div class="bg-[#E9ECE6] rounded-xl h-72 w-full flex items-center justify-center p-4">
             @if (!string.IsNullOrEmpty(Model.CoverUrl))
             {
-                <img src="@Model.CoverUrl" alt="@Model.Title" class="h-64 w-44 object-cover rounded-r-md rounded-l-xs shadow-md" />
+                <img src="@Model.CoverUrl" alt="@Model.Title" width="176" height="256" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/media/book-placeholder.svg';" class="h-64 w-44 object-cover rounded-r-md rounded-l-xs shadow-md" />
             }
             else
             {

@@ -94,8 +94,19 @@ namespace AutoBooks.Controllers
 
             LoginThrottle.Reset(email);
 
-            if (!StaffRoles.All.Contains(staff.Role) ||
-                !string.Equals(staff.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(staff.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            {
+                ModelState.AddModelError(string.Empty, "This account is blocked. Please contact an administrator.");
+                return View(viewModel);
+            }
+
+            if (staff.IsArchived)
+            {
+                ModelState.AddModelError(string.Empty, "This account is archived. Please contact an administrator.");
+                return View(viewModel);
+            }
+
+            if (!StaffRoles.All.Contains(staff.Role))
             {
                 ModelState.AddModelError(string.Empty, "This account cannot sign in to the librarian workspace.");
                 return View(viewModel);

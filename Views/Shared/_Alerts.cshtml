@@ -1,32 +1,49 @@
-@* Renders nothing when there is no message. *@
+@* Error summary with links to fields + one success toast. Message left, dismiss right. *@
 @{
-    var errors = ViewData.ModelState.Values
-        .SelectMany(v => v.Errors)
-        .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Something went wrong. Please check the form and try again." : e.ErrorMessage)
-        .Distinct()
-        .ToList();
+    var fieldErrors = new List<(string Field, string Message)>();
+    foreach (var entry in ViewData.ModelState)
+    {
+        foreach (var err in entry.Value.Errors)
+        {
+            var msg = string.IsNullOrWhiteSpace(err.ErrorMessage) ? "Something went wrong. Please check the form and try again." : err.ErrorMessage;
+            fieldErrors.Add((entry.Key, msg));
+        }
+    }
     var success = new[] { "InventoryMessage", "CirculationMessage", "BorrowerMessage", "ReportsMessage", "SettingsMessage", "StaffMessage", "PasswordMessage" }
         .Select(k => TempData[k] as string)
         .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
-    var errorBar = TempData["StaffError"] as string;
+    var errorBar = TempData["StaffError"] as string ?? TempData["BorrowerError"] as string;
+    string FieldLabel(string field) => field switch
+    {
+        "" => "Form",
+        _ => System.Text.RegularExpressions.Regex.Replace(field, "(?<!^)([A-Z])", " $1")
+    };
+    string FieldAnchor(string field) => string.IsNullOrEmpty(field) ? "#error-summary" : "#" + field;
 }
 
-@if (errors.Count > 0)
+@if (fieldErrors.Count > 0)
 {
-    <div role="alert" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-6 py-3">
-        <ul class="list-disc pl-5 space-y-1">
-            @foreach (var error in errors)
+    <div id="error-summary" data-error-summary tabindex="-1" role="alert" class="flex items-start gap-3 bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-4 py-3">
+        <ul class="flex-1 min-w-0 list-disc pl-5 space-y-1">
+            @foreach (var (field, message) in fieldErrors)
             {
-                <li>@error</li>
+                <li><a href="@FieldAnchor(field)" class="underline font-medium">@FieldLabel(field):</a> @message</li>
             }
         </ul>
+        <button type="button" class="toast-close shrink-0 px-2 py-0.5 text-xs font-semibold underline self-start" aria-label="Dismiss" onclick="this.closest('[data-error-summary]').remove()">&times;</button>
     </div>
 }
 @if (!string.IsNullOrWhiteSpace(errorBar))
 {
-    <div role="alert" class="bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-6 py-3">@errorBar</div>
+    <div role="alert" class="flex items-start gap-3 bg-[#F9EDE6] border border-[#E7CFC3] text-[#8C381E] text-sm rounded-2xl px-4 py-3">
+        <span class="flex-1 min-w-0">@errorBar</span>
+        <button type="button" class="toast-close shrink-0 px-2 py-0.5 text-xs font-semibold underline self-start" aria-label="Dismiss" onclick="this.parentElement.remove()">&times;</button>
+    </div>
 }
 @if (!string.IsNullOrWhiteSpace(success))
 {
-    <div role="status" class="bg-[#E7EFEA] border border-[#D4E2D6] text-[#3F5C48] text-sm rounded-2xl px-6 py-3">@success</div>
+    <div role="status" data-toast class="flex items-start gap-3 bg-[#E7EFEA] border border-[#D4E2D6] text-[#3F5C48] text-sm rounded-2xl px-4 py-3">
+        <span class="flex-1 min-w-0">@success</span>
+        <button type="button" class="toast-close shrink-0 px-2 py-0.5 text-xs font-semibold underline self-start" aria-label="Dismiss">&times;</button>
+    </div>
 }

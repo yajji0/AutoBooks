@@ -4,6 +4,7 @@ namespace AutoBooks.ViewModels.Admin;
 
 public class ErrorReportCreateViewModel
 {
+    public string FormToken { get; set; } = string.Empty;
     [Required(ErrorMessage = "Enter a short title.")]
     [StringLength(120, MinimumLength = 3, ErrorMessage = "Title must be 3 to 120 characters.")]
     public string Title { get; set; } = string.Empty;

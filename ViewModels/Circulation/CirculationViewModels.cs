@@ -4,6 +4,8 @@ namespace AutoBooks.ViewModels.Circulation;
 
 public class CirculationIndexViewModel
 {
+    public string FormToken { get; set; } = string.Empty;
+    public string PolicyLine { get; set; } = string.Empty;
     public string Search { get; set; } = string.Empty;
 
     public int Page { get; set; } = 1;
@@ -32,12 +34,17 @@ public class LoanRowViewModel
     public string Status { get; set; } = string.Empty;
     public decimal? FineAmount { get; set; }
     public int DaysOverdue { get; set; }
+    public string FormToken { get; set; } = string.Empty;
 }
 
 public class CheckoutViewModel
 {
+    public string FormToken { get; set; } = string.Empty;
+    public List<string> CourseOptions { get; set; } = new();
     public string StudentId { get; set; } = string.Empty;
     public string Isbn { get; set; } = string.Empty;
+    public string SelectedBookId { get; set; } = string.Empty;
+    public string BookTitle { get; set; } = string.Empty;
 
     public bool CreateBorrower { get; set; }
     public string FullName { get; set; } = string.Empty;
@@ -51,6 +58,8 @@ public class CheckoutViewModel
 
 public class ReturnViewModel
 {
+    public string FormToken { get; set; } = string.Empty;
+    public string Query { get; set; } = string.Empty;
     public string Isbn { get; set; } = string.Empty;
     public List<LoanRowViewModel> Matches { get; set; } = new();
 }

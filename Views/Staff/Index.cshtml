@@ -10,7 +10,7 @@
 <div class="space-y-6">
     <div class="flex items-center justify-between text-xs text-stone-500">
         <p>Workspace / Staff accounts</p>
-        <p>@PhilippineTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+        <p>@DisplayDateTime.Date(DateTime.UtcNow)</p>
     </div>
 
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -41,22 +41,31 @@
     }
 
 
-    <form method="get" asp-controller="Staff" asp-action="Index" class="flex flex-col sm:flex-row gap-3">
+    @await Html.PartialAsync("_Alerts")
+
+    <form method="get" asp-controller="Staff" asp-action="Index" data-partial="#results" class="flex flex-col sm:flex-row gap-3">
         <input name="search" value="@Model.Search" placeholder="Search staff by name or email" aria-label="Search staff"
                class="flex-1 bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#3F5C48]" />
 
-        <select name="roleFilter" onchange="this.form.submit()" aria-label="Filter by role"
+        <select name="roleFilter" aria-label="Filter by role"
                 class="bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-[#3F5C48] cursor-pointer">
             <option value="">All roles</option>
-            <option value="@StaffRoles.Admin" selected="@(Model.RoleFilter == StaffRoles.Admin)">Admin</option>
-            <option value="@StaffRoles.Librarian" selected="@(Model.RoleFilter == StaffRoles.Librarian)">Librarian</option>
+            <option value="@StaffRoles.Admin" selected="@(Model.RoleFilter == StaffRoles.Admin ? "selected" : null)">Admin</option>
+            <option value="@StaffRoles.Librarian" selected="@(Model.RoleFilter == StaffRoles.Librarian ? "selected" : null)">Librarian</option>
         </select>
 
-        <select name="statusFilter" onchange="this.form.submit()" aria-label="Filter by status"
+        <select name="statusFilter" aria-label="Filter by status"
                 class="bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-[#3F5C48] cursor-pointer">
             <option value="">All statuses</option>
-            <option value="Active" selected="@(Model.StatusFilter == "Active")">Active</option>
-            <option value="blocked" selected="@(Model.StatusFilter == "blocked")">Blocked</option>
+            <option value="Active" selected="@(Model.StatusFilter == "Active" ? "selected" : null)">Active</option>
+            <option value="blocked" selected="@(Model.StatusFilter == "blocked" ? "selected" : null)">Blocked</option>
+        </select>
+
+        <select name="show" aria-label="Filter by archive"
+                class="bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-[#3F5C48] cursor-pointer">
+            <option value="active" selected="@(Model.Show == "active" ? "selected" : null)">Active only</option>
+            <option value="archived" selected="@(Model.Show == "archived" ? "selected" : null)">Archived only</option>
+            <option value="all" selected="@(Model.Show == "all" ? "selected" : null)">Active and archived</option>
         </select>
 
         <noscript>
@@ -67,142 +76,8 @@
            class="inline-flex items-center justify-center bg-white border border-stone-200 text-stone-700 text-xs font-semibold px-5 py-2.5 rounded-xl hover:bg-stone-50 transition">Reset</a>
     </form>
 
-    <section class="bg-white border border-stone-200/90 rounded-2xl overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-                <thead>
-                    <tr class="bg-[#F4F3EC] border-b border-stone-200/80 text-[10px] font-bold tracking-wider uppercase text-stone-500">
-                        <th class="py-3 px-6">Staff</th>
-                        <th class="py-3 px-4">Role</th>
-                        <th class="py-3 px-4">Status</th>
-                        <th class="py-3 px-6">Actions</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-stone-200/70 text-xs">
-                    @if (Model.Rows.Count == 0)
-                    {
-                        <tr><td colspan="4" class="py-10 px-6 text-center text-stone-500">No staff match this view.</td></tr>
-                    }
-                    @foreach (var row in Model.Rows)
-                    {
-                        var isSelf = Model.CurrentUserId.HasValue && Model.CurrentUserId.Value == row.Id;
-
-                        <tr class="hover:bg-stone-50/70 transition">
-                            <td class="py-4 px-6">
-                                <p class="font-semibold text-stone-900">
-                                    @row.FullName
-                                    @if (isSelf)
-                                    {
-                                        <span class="ml-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">you</span>
-                                    }
-                                </p>
-                                <p class="text-[11px] text-stone-500 mt-0.5">@row.Email</p>
-                            </td>
-                            <td class="py-4 px-4">
-                                @if (isSelf)
-                                {
-                                    <span class="font-medium text-stone-700">@row.Role.ToDisplayName()</span>
-                                }
-                                else
-                                {
-                                    <form method="post" asp-controller="Staff" asp-action="SetRole" class="flex items-center gap-2">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@row.Id" />
-                                        <select name="role"
-                                                class="bg-white border border-stone-200 rounded-lg px-2.5 py-1.5 text-xs text-stone-700 focus:outline-none focus:border-[#3F5C48] cursor-pointer">
-                                            <option value="@StaffRoles.Librarian" selected="@(row.Role == StaffRoles.Librarian)">Librarian</option>
-                                            <option value="@StaffRoles.Admin" selected="@(row.Role == StaffRoles.Admin)">Admin</option>
-                                        </select>
-                                        <button type="submit" class="text-[11px] font-semibold text-[#3F5C48] hover:underline cursor-pointer">Save</button>
-                                    </form>
-                                }
-                            </td>
-                            <td class="py-4 px-4">
-                                <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full @(row.IsActive ? "bg-[#E7EFEA] text-[#3F5C48]" : "bg-[#F9EDE6] text-[#B84A27]")">
-                                    @(row.IsActive ? "Active" : "Blocked")
-                                </span>
-                                @if (row.LastLoginAt != default)
-                                {
-                                    <span class="block text-[10px] text-stone-400 mt-1">last in @PhilippineTime.FromUtc(row.LastLoginAt).ToString("MMM d, HH:mm")</span>
-                                }
-                            </td>
-                            <td class="py-4 px-6">
-                                <div class="row-actions">
-                                    @if (isSelf)
-                                    {
-                                        <span class="text-[11px] text-stone-400" title="Use Change password for your own account.">Use Change password for your own account</span>
-                                    }
-                                    else
-                                    {
-                                        <form method="post" asp-controller="Staff" asp-action="ResetPassword" class="inline">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="id" value="@row.Id" />
-                                            <button type="submit" data-confirm-title="Reset password for @row.FullName?" data-confirm-text="They will get a temporary password and must change it at the next sign-in." data-confirm-label="Reset password"
-                                                    title="Reset this staff member's password"
-                                                    "">Reset password</button>
-                                        </form>
-
-                                        <form method="post" asp-controller="Staff" asp-action="SetStatus" class="inline">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="id" value="@row.Id" />
-                                            <input type="hidden" name="status" value="@(row.IsActive ? "blocked" : "Active")" />
-                                            @if (row.IsActive)
-                                            {
-                                                <button type="submit" data-confirm-title="Block this account?" data-confirm-text="They will be signed out and cannot log in." data-confirm-label="Block" data-confirm-danger="true"
-                                                        @(row.IsLastAdmin ? "disabled" : "")
-                                                        title="@(row.IsLastAdmin ? "This is the last admin. Make someone else an admin first." : "Block this account")"
-                                                        class="danger">Block</button>
-                                            }
-                                            else
-                                            {
-                                                <button type="submit" data-confirm-title="Unblock this account?" data-confirm-text="They can sign in again." data-confirm-label="Unblock" data-confirm-green="true"
-                                                        title="Unblock this account"
-                                                        "">Unblock</button>
-                                            }
-                                        </form>
-                                    }
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-
-        <div class="px-6 py-3.5 border-t border-stone-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-            <p class="text-stone-500">
-                Showing @(Model.FirstIndex)-@(Model.LastIndex) of @Model.TotalCount @(Model.TotalCount == 1 ? "account" : "accounts")
-            </p>
-
-            @if (Model.TotalPages > 1)
-            {
-                <div class="flex flex-wrap items-center gap-2">
-                    @if (Model.HasPrevious)
-                    {
-                        <a asp-controller="Staff" asp-action="Index"
-                           asp-route-search="@Model.Search" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter" asp-route-page="@(Model.Page - 1)"
-                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Previous</a>
-                    }
-
-                    @for (var number = 1; number <= Model.TotalPages; number++)
-                    {
-                        <a asp-controller="Staff" asp-action="Index"
-                           asp-route-search="@Model.Search" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter" asp-route-page="@number"
-                           class="px-3 py-1.5 rounded-lg border font-medium transition @(number == Model.Page ? "bg-[#3F5C48] text-white border-[#3F5C48]" : "border-stone-200 text-stone-700 hover:bg-stone-50")">@number</a>
-                    }
-
-                    @if (Model.HasNext)
-                    {
-                        <a asp-controller="Staff" asp-action="Index"
-                           asp-route-search="@Model.Search" asp-route-roleFilter="@Model.RoleFilter" asp-route-statusFilter="@Model.StatusFilter" asp-route-page="@(Model.Page + 1)"
-                           class="px-3 py-1.5 rounded-lg border border-stone-200 font-medium text-stone-700 hover:bg-stone-50 transition">Next</a>
-                    }
-                </div>
-            }
-        </div>
-    </section>
-
-    <p class="text-xs text-stone-500">
-        Librarians run the desk: circulation, borrowers, book inventory and error reports. Admins also manage library settings, the audit log and staff accounts.
-    </p>
+    @await Html.PartialAsync("_StaffResults", Model)
+    <dialog id="staff-block-dialog" class="rounded-2xl border border-stone-200 p-0 w-[min(92vw,28rem)] shadow-xl"><form method="dialog" class="p-6 space-y-4" id="staff-block-form"><h2 class="font-serif text-2xl" id="staff-block-title">Block staff</h2><div><label for="staff-block-reason" class="block text-xs font-medium text-stone-800 mb-1.5">Reason</label><select id="staff-block-reason" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]">@foreach (var option in BlockReasons.Options) { <option value="@option">@option</option> }</select></div><div id="staff-block-other-wrap" hidden><label for="staff-block-other" class="block text-xs font-medium text-stone-800 mb-1.5">Other reason (at least 5 characters)</label><input id="staff-block-other" type="text" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" /></div><p id="staff-block-error" class="text-[11px] text-[#B84A27]" role="alert" hidden></p><div class="flex items-center gap-3"><button type="submit" class="bg-[#B84A27] text-white text-sm font-semibold px-5 py-2.5 rounded-xl hover:bg-[#9E3B20] cursor-pointer">Block</button><button type="button" class="text-xs font-semibold text-stone-600 hover:underline" data-close-dialog="staff-block-dialog">Cancel</button></div></form></dialog>
+    <dialog id="staff-archive-dialog" class="rounded-2xl border border-stone-200 p-0 w-[min(92vw,28rem)] shadow-xl"><form method="dialog" class="p-6 space-y-4" id="staff-archive-form"><h2 class="font-serif text-2xl" id="staff-archive-title">Archive staff</h2><div><label for="staff-archive-reason" class="block text-xs font-medium text-stone-800 mb-1.5">Reason (optional)</label><input id="staff-archive-reason" type="text" maxlength="120" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" /></div><div class="flex items-center gap-3"><button type="submit" class="bg-[#3F5C48] text-white text-sm font-semibold px-5 py-2.5 rounded-xl hover:bg-[#334937] cursor-pointer">Archive</button><button type="button" class="text-xs font-semibold text-stone-600 hover:underline" data-close-dialog="staff-archive-dialog">Cancel</button></div></form></dialog>
+    <p class="text-xs text-stone-500">Librarians run the desk: circulation, borrowers, book inventory and error reports. Admins also manage library settings, the audit log and staff accounts.</p>
 </div>

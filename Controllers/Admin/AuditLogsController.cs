@@ -4,6 +4,7 @@ using AutoBooks.Services;
 using AutoBooks.ViewModels.Admin;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using System.Text.RegularExpressions;
@@ -18,13 +19,14 @@ namespace AutoBooks.Controllers.Admin
 
         [HttpGet]
         [Authorize(Roles = StaffRoles.Admin)]
+        [EnableRateLimiting("staff-search")]
         public async Task<IActionResult> Index(string? actionFilter, string? entityFilter, int page = 1)
         {
             var model = new AuditLogListViewModel
             {
-                ActionFilter = actionFilter?.Trim() ?? string.Empty,
-                EntityTypeFilter = entityFilter?.Trim() ?? string.Empty,
-                Page = page < 1 ? 1 : page
+                ActionFilter = SearchLimits.Cap(actionFilter),
+                EntityTypeFilter = SearchLimits.Cap(entityFilter),
+                Page = SearchLimits.CapPage(page)
             };
 
             var actions = await Db.AuditLogs.Distinct<string>("action", FilterDefinition<AuditLog>.Empty).ToListAsync();
@@ -87,7 +89,7 @@ namespace AutoBooks.Controllers.Admin
                 CreatedAt = l.CreatedAt
             }).ToList();
 
-            return View(model);
+            return await PartialHelper.PartialOrView(this, "_AuditResults", model);
         }
     }
 }

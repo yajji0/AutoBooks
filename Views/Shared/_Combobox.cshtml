@@ -1,0 +1,89 @@
+@* Reusable combobox (Step 4). Model: object with Name, Value, Options (List<string>), Id.
+   Typed text not in the list is accepted ("Use ..."). *@
+@using System.Net
+@{
+    var name = ViewData["ComboboxName"]?.ToString() ?? "genre";
+    var id = ViewData["ComboboxId"]?.ToString() ?? name;
+    var label = ViewData["ComboboxLabel"]?.ToString() ?? name;
+    var value = ViewData["ComboboxValue"]?.ToString() ?? string.Empty;
+    var options = ViewData["ComboboxOptions"] as IEnumerable<string> ?? Enumerable.Empty<string>();
+    var listId = id + "-list";
+}
+<div class="combobox relative" data-combobox data-name="@name">
+    <label for="@id" class="block text-xs font-medium text-stone-800 mb-1.5">@label</label>
+    <div class="flex">
+        <input id="@id" name="@name" type="text" value="@value" role="combobox" aria-expanded="false" aria-controls="@listId" aria-autocomplete="list" autocomplete="off"
+               class="combobox-input w-full bg-white border border-stone-200 rounded-l-xl px-3.5 py-2 text-sm focus:outline-none focus:border-[#3F5C48]" />
+        <button type="button" class="combobox-toggle bg-white border border-l-0 border-stone-200 rounded-r-xl px-2.5 text-stone-500 hover:text-stone-800 cursor-pointer" aria-label="Show options" aria-expanded="false" aria-controls="@listId">&#9662;</button>
+    </div>
+    <ul id="@listId" role="listbox" class="combobox-list" hidden style="max-height:240px;overflow-y:auto">
+        @foreach (var opt in options)
+        {
+            if (!string.IsNullOrWhiteSpace(opt))
+            {
+                <li role="option" data-value="@opt" class="combobox-option">@opt</li>
+            }
+        }
+    </ul>
+    <span asp-validation-for="@name" class="text-xs text-red-600"></span>
+</div>
+<script>
+    // Combobox behaviour lives in app-combobox behaviour below via event delegation (see combobox init in this file is avoided:
+    // keep it self-contained so partial renders work).
+    (function () {
+        var root = document.currentScript.previousElementSibling;
+        if (!root || !root.classList.contains('combobox')) return;
+        var input = root.querySelector('input');
+        var toggle = root.querySelector('.combobox-toggle');
+        var list = root.querySelector('.combobox-list');
+        var active = -1;
+        function items() { return Array.prototype.slice.call(list.querySelectorAll('.combobox-option')); }
+        function open() {
+            render();
+            list.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+            toggle.setAttribute('aria-expanded', 'true');
+        }
+        function close() { list.hidden = true; input.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-expanded', 'false'); active = -1; }
+        function render() {
+            var q = input.value.trim().toLowerCase();
+            var all = items();
+            var shown = 0;
+            all.forEach(function (li) {
+                var show = !q || li.dataset.value.toLowerCase().indexOf(q) > -1;
+                li.style.display = show ? '' : 'none';
+                if (show) shown++;
+            });
+            var extra = list.querySelector('.combobox-custom');
+            if (extra) extra.remove();
+            if (q && !all.some(function (li) { return li.dataset.value.toLowerCase() === q; })) {
+                var li = document.createElement('li');
+                li.className = 'combobox-option combobox-custom';
+                li.setAttribute('role', 'option');
+                li.dataset.value = input.value.trim();
+                li.textContent = 'Use "' + input.value.trim() + '"';
+                list.appendChild(li);
+            }
+            void shown;
+        }
+        function pick(li) { if (!li) return; input.value = li.dataset.value; close(); input.focus(); }
+        input.addEventListener('focus', open);
+        input.addEventListener('click', open);
+        toggle.addEventListener('click', function (e) { e.preventDefault(); list.hidden ? open() : close(); input.focus(); });
+        input.addEventListener('input', function () { open(); });
+        input.addEventListener('keydown', function (e) {
+            if (list.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { open(); return; }
+            var visible = items().filter(function (li) { return li.style.display !== 'none'; });
+            if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, visible.length - 1); mark(visible); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); mark(visible); }
+            else if (e.key === 'Enter') { if (!list.hidden && visible[active]) { e.preventDefault(); pick(visible[active]); } }
+            else if (e.key === 'Escape') { close(); }
+            function mark(v) { v.forEach(function (li, i) { li.classList.toggle('is-active', i === active); }); if (v[active]) v[active].scrollIntoView({ block: 'nearest' }); }
+        });
+        list.addEventListener('mousedown', function (e) {
+            var li = e.target.closest('.combobox-option');
+            if (li) { e.preventDefault(); pick(li); }
+        });
+        document.addEventListener('click', function (e) { if (!root.contains(e.target)) close(); });
+    })();
+</script>

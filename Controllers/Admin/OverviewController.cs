@@ -21,12 +21,14 @@ namespace AutoBooks.Controllers.Admin
             await OverdueMarker.MarkIfDueAsync(Db);
             var now = DateTime.UtcNow;
 
-            var inventory = await Db.Inventories.Find(_ => true).ToListAsync();
+            var inventory = await Db.Inventories.Find(i => !i.IsArchived).ToListAsync();
             var activeLoans = await Db.Loans.Find(l => l.ReturnedAt == null).ToListAsync();
-            var borrowers = await Db.Borrowers.Find(_ => true).ToListAsync();
+            var borrowers = await Db.Borrowers.Find(b => !b.IsArchived).ToListAsync();
 
             var bookIds = inventory.Select(i => i.BookId).Concat(activeLoans.Select(l => l.BookId)).Distinct().ToList();
-            var books = await Db.Books.Find(Builders<Book>.Filter.In(b => b.Id, bookIds)).ToListAsync();
+            var books = await Db.Books.Find(Builders<Book>.Filter.And(
+                Builders<Book>.Filter.In(b => b.Id, bookIds),
+                Builders<Book>.Filter.Ne(b => b.IsArchived, true))).ToListAsync();
             var bookLookup = books.ToDictionary(b => b.Id);
             var borrowerLookup = borrowers.ToDictionary(b => b.Id);
 

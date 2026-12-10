@@ -2,9 +2,12 @@ using AutoBooks.Data;
 using AutoBooks.Models;
 using AutoBooks.Services;
 using AutoBooks.ViewModels.Borrowers;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System.Text.RegularExpressions;
 using static AutoBooks.Services.UtcDate;
 
@@ -12,20 +15,56 @@ namespace AutoBooks.Controllers.Admin
 {
     public class BorrowersController : AdminControllerBase
     {
-        public BorrowersController(MongoDBContext db) : base(db)
+        private readonly FormTokenService _tokens;
+        private readonly ILogger<BorrowersController> _logger;
+
+        public BorrowersController(MongoDBContext db, FormTokenService tokens, ILogger<BorrowersController> logger) : base(db)
         {
+            _tokens = tokens;
+            _logger = logger;
+        }
+
+        private async Task<List<string>> CourseOptionsAsync()
+        {
+            var existing = await Db.Borrowers.DistinctAsync(b => b.Course, Builders<Borrower>.Filter.Ne(b => b.Course, string.Empty));
+            var list = Courses.Starter.ToList();
+            foreach (var c in await existing.ToListAsync())
+                if (!string.IsNullOrWhiteSpace(c) && !list.Contains(c, StringComparer.OrdinalIgnoreCase)) list.Add(c.Trim());
+            return list;
+        }
+
+        private static string? ResolveBlockReason(string? reason, string? otherText, ModelStateDictionary modelState)
+        {
+            if (string.IsNullOrWhiteSpace(reason)) return null;
+            if (reason == BlockReasons.Other)
+            {
+                var t = (otherText ?? string.Empty).Trim();
+                if (t.Length < 5)
+                {
+                    modelState.AddModelError("BlockReason", "Tell us why this borrower is blocked (at least 5 characters).");
+                    return null;
+                }
+                return t;
+            }
+            return reason.Trim();
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? search, int page = 1)
+        [EnableRateLimiting("staff-search")]
+        public async Task<IActionResult> Index(string? search, string? show, int page = 1)
         {
             var model = new BorrowerListViewModel
             {
-                Search = search?.Trim() ?? string.Empty,
-                Page = page < 1 ? 1 : page
+                Search = SearchLimits.Cap(search),
+                Show = ArchiveView.Normalize(show),
+                Page = SearchLimits.CapPage(page)
             };
 
             var filter = Builders<Borrower>.Filter.Empty;
+            if (model.Show == ArchiveView.Active)
+                filter &= Builders<Borrower>.Filter.Ne(b => b.IsArchived, true);
+            else if (model.Show == ArchiveView.Archived)
+                filter &= Builders<Borrower>.Filter.Eq(b => b.IsArchived, true);
 
             if (!string.IsNullOrEmpty(model.Search))
             {
@@ -71,45 +110,58 @@ namespace AutoBooks.Controllers.Admin
                     Course = b.Course,
                     Contact = b.Contact,
                     Status = b.Status,
+                    BlockedReason = b.BlockedReason,
+                    IsArchived = b.IsArchived,
+                    ArchiveReason = b.ArchiveReason,
                     ActiveLoans = loans.Count,
                     OverdueLoans = loans.Count(l => AsUtc(l.DueAt) < now)
                 };
             }).ToList();
 
-            return View(model);
+            foreach (var borrower in model.Borrowers)
+                borrower.FormToken = await _tokens.IssueAsync();
+
+            ViewData["FormToken"] = await _tokens.IssueAsync();
+            return await PartialHelper.PartialOrView(this, "_BorrowersResults", model);
         }
 
         [HttpGet]
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
-            return View(new BorrowerFormViewModel());
+            return View(new BorrowerFormViewModel { FormToken = await _tokens.IssueAsync(), CourseOptions = await CourseOptionsAsync() });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(BorrowerFormViewModel model)
         {
+            if (!await _tokens.TryConsumeAsync(model.FormToken))
+            {
+                TempData["BorrowerMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+            model.FormToken = await _tokens.IssueAsync();
+            model.CourseOptions = await CourseOptionsAsync();
+
             model.FullName = (model.FullName ?? string.Empty).Trim();
             model.Course = (model.Course ?? string.Empty).Trim();
             model.Contact = (model.Contact ?? string.Empty).Trim();
-            model.StudentId = BorrowerIdentity.Normalize(model.StudentId);
+            model.StudentId = StudentId.Clean(model.StudentId);
 
             model.FullName = BookFormValidator.Collapse(model.FullName);
             model.Course = BookFormValidator.Collapse(model.Course);
-            model.Contact = (model.Contact ?? string.Empty).Trim();
-            if (model.FullName.Length < 2 || model.FullName.Length > 100 || !model.FullName.Any(char.IsLetterOrDigit))
+            model.Contact = ContactNumber.Clean(model.Contact);
+            if (!PersonName.IsValid(model.FullName))
             {
-                ModelState.AddModelError(nameof(model.FullName), "Name must be 2 to 100 characters with a letter or digit.");
+                ModelState.AddModelError(nameof(model.FullName), PersonName.Message);
             }
-            if (model.StudentId.Length < 3 || model.StudentId.Length > 20 || !Regex.IsMatch(model.StudentId, @"^[A-Za-z0-9\-]+$"))
+            if (!StudentId.IsValid(model.StudentId))
             {
-                ModelState.AddModelError(nameof(model.StudentId), "Student ID must be 3 to 20 letters, numbers, or dashes.");
+                ModelState.AddModelError(nameof(model.StudentId), StudentId.ErrorMessage);
             }
-            if (!string.IsNullOrWhiteSpace(model.Contact))
+            if (!ContactNumber.IsValid(model.Contact))
             {
-                var c = model.Contact;
-                var okContact = (c.Length >= 7 && c.Length <= 20) || (c.Contains('@') && System.Net.Mail.MailAddress.TryCreate(c, out _));
-                if (!okContact) ModelState.AddModelError(nameof(model.Contact), "Contact must be 7 to 20 characters or a valid email.");
+                ModelState.AddModelError(nameof(model.Contact), ContactNumber.ErrorMessage);
             }
             if (model.Course.Length > 100) ModelState.AddModelError(nameof(model.Course), "Course must be at most 100 characters.");
 
@@ -120,6 +172,13 @@ namespace AutoBooks.Controllers.Admin
             }
 
             var existing = await BorrowerIdentity.FindAsync(Db, model.StudentId);
+
+            if (existing is not null && existing.IsArchived)
+            {
+                ShowExisting(model, existing);
+                ModelState.AddModelError(nameof(model.StudentId), "This student ID belongs to an archived borrower. Restore it from the Borrowers list (Show: Archived).");
+                return View(model);
+            }
 
             if (existing is not null)
             {
@@ -212,6 +271,8 @@ namespace AutoBooks.Controllers.Admin
 
             return View(new BorrowerFormViewModel
             {
+                FormToken = await _tokens.IssueAsync(),
+                CourseOptions = await CourseOptionsAsync(),
                 Id = borrower.Id.ToString(),
                 FullName = borrower.FullName,
                 StudentId = borrower.StudentId,
@@ -225,6 +286,14 @@ namespace AutoBooks.Controllers.Admin
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(BorrowerFormViewModel model)
         {
+            if (!await _tokens.TryConsumeAsync(model.FormToken))
+            {
+                TempData["BorrowerMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+            model.FormToken = await _tokens.IssueAsync();
+            model.CourseOptions = await CourseOptionsAsync();
+
             if (!ObjectId.TryParse(model.Id, out var borrowerId))
             {
                 return NotFound();
@@ -238,28 +307,25 @@ namespace AutoBooks.Controllers.Admin
             }
 
             model.FullName = (model.FullName ?? string.Empty).Trim();
-            model.StudentId = BorrowerIdentity.Normalize(model.StudentId);
+            model.StudentId = StudentId.Clean(model.StudentId);
 
             // Trim and collapse spaces; reject symbol-only names and bad contact.
             model.FullName = BookFormValidator.Collapse(model.FullName);
             model.Course = BookFormValidator.Collapse(model.Course);
-            model.Contact = (model.Contact ?? string.Empty).Trim();
-            if (model.FullName.Length < 2 || model.FullName.Length > 100 || !model.FullName.Any(char.IsLetterOrDigit))
+            model.Contact = ContactNumber.Clean(model.Contact);
+            if (!PersonName.IsValid(model.FullName))
             {
-                ModelState.AddModelError(nameof(model.FullName), "Name must be 2 to 100 characters with a letter or digit.");
+                ModelState.AddModelError(nameof(model.FullName), PersonName.Message);
             }
-            if (model.StudentId.Length < 3 || model.StudentId.Length > 20 || !Regex.IsMatch(model.StudentId, @"^[A-Za-z0-9\-]+$"))
+            if (!StudentId.IsValid(model.StudentId))
             {
-                ModelState.AddModelError(nameof(model.StudentId), "Student ID must be 3 to 20 letters, numbers, or dashes.");
+                ModelState.AddModelError(nameof(model.StudentId), StudentId.ErrorMessage);
             }
-            if (!string.IsNullOrWhiteSpace(model.Contact))
+            if (!ContactNumber.IsValid(model.Contact))
             {
-                var c = model.Contact;
-                var okContact = (c.Length >= 7 && c.Length <= 20) || (c.Contains('@') && System.Net.Mail.MailAddress.TryCreate(c, out _));
-                if (!okContact) ModelState.AddModelError(nameof(model.Contact), "Contact must be 7 to 20 characters or a valid email.");
+                ModelState.AddModelError(nameof(model.Contact), ContactNumber.ErrorMessage);
             }
             if (model.Course.Length > 100) ModelState.AddModelError(nameof(model.Course), "Course must be at most 100 characters.");
-
 
             if (string.IsNullOrWhiteSpace(model.StudentId))
             {
@@ -282,7 +348,7 @@ namespace AutoBooks.Controllers.Admin
                 .Set(b => b.FullName, model.FullName)
                 .Set(b => b.StudentId, model.StudentId)
                 .Set(b => b.Course, (model.Course ?? string.Empty).Trim())
-                .Set(b => b.Contact, (model.Contact ?? string.Empty).Trim())
+                .Set(b => b.Contact, ContactNumber.Clean(model.Contact))
                 .Set(b => b.Status, BorrowerStatus.Normalize(model.Status)));
 
             await WriteAuditAsync(
@@ -319,6 +385,10 @@ namespace AutoBooks.Controllers.Admin
 
             var model = new BorrowerDetailsViewModel
             {
+                FormToken = await _tokens.IssueAsync(),
+                BlockedReason = borrower.BlockedReason,
+                IsArchived = borrower.IsArchived,
+                ArchiveReason = borrower.ArchiveReason,
                 Id = borrower.Id,
                 FullName = borrower.FullName,
                 StudentId = borrower.StudentId,
@@ -341,6 +411,102 @@ namespace AutoBooks.Controllers.Admin
             };
 
             return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetStatus(string id, string status, string? formToken, string? blockReason, string? blockReasonOther)
+        {
+            if (!await _tokens.TryConsumeAsync(formToken))
+            {
+                TempData["BorrowerMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+            if (!ObjectId.TryParse(id, out var borrowerId) || (status != "Active" && status != "blocked"))
+            {
+                return BadRequest();
+            }
+            var borrower = await Db.Borrowers.Find(b => b.Id == borrowerId).FirstOrDefaultAsync();
+            if (borrower is null) return NotFound();
+
+            string? reason = null;
+            if (status == "blocked")
+            {
+                reason = ResolveBlockReason(blockReason, blockReasonOther, ModelState);
+                if (!ModelState.IsValid)
+                {
+                    TempData["BorrowerError"] = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage;
+                    return RedirectToAction(nameof(Index));
+                }
+            }
+
+            var update = status == "blocked"
+                ? Builders<Borrower>.Update.Set(b => b.Status, BorrowerStatus.Blocked).Set(b => b.BlockedReason, reason)
+                : Builders<Borrower>.Update.Set(b => b.Status, BorrowerStatus.Active).Set(b => b.BlockedReason, (string?)null);
+            await Db.Borrowers.UpdateOneAsync(b => b.Id == borrowerId, update);
+
+            await WriteAuditAsync(
+                status == "blocked" ? AuditActions.Block : AuditActions.Unblock,
+                AuditEntities.Borrower,
+                borrowerId,
+                status == "blocked"
+                    ? $"{borrower.FullName} ({borrower.StudentId}) blocked" + (string.IsNullOrWhiteSpace(reason) ? string.Empty : $" \u2014 {reason}")
+                    : $"{borrower.FullName} ({borrower.StudentId}) unblocked");
+
+            TempData["BorrowerMessage"] = status == "blocked" ? "Borrower blocked." : "Borrower unblocked.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = StaffRoles.Admin)]
+        public async Task<IActionResult> Archive(string id, string? formToken, string? archiveReason, string? returnUrl)
+        {
+            if (!await _tokens.TryConsumeAsync(formToken))
+            {
+                TempData["BorrowerMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+            if (!ObjectId.TryParse(id, out var borrowerId)) return NotFound();
+            var borrower = await Db.Borrowers.Find(b => b.Id == borrowerId).FirstOrDefaultAsync();
+            if (borrower is null) return NotFound();
+
+            var reason = string.IsNullOrWhiteSpace(archiveReason) ? null : archiveReason.Trim();
+            await Db.Borrowers.UpdateOneAsync(b => b.Id == borrowerId, Builders<Borrower>.Update
+                .Set(b => b.IsArchived, true).Set(b => b.ArchivedAt, DateTime.UtcNow)
+                .Set(b => b.ArchivedBy, StaffName).Set(b => b.ArchiveReason, reason));
+
+            await WriteAuditAsync(AuditActions.Archive, AuditEntities.Borrower, borrowerId,
+                $"Borrower archived: {borrower.FullName} ({borrower.StudentId})" + (reason is null ? string.Empty : $" (reason: {reason})"));
+
+            TempData["BorrowerMessage"] = "Borrower archived.";
+            return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = StaffRoles.Admin)]
+        public async Task<IActionResult> Restore(string id, string? formToken, string? returnUrl)
+        {
+            if (!await _tokens.TryConsumeAsync(formToken))
+            {
+                TempData["BorrowerMessage"] = "This was already done.";
+                return RedirectToAction(nameof(Index));
+            }
+            if (!ObjectId.TryParse(id, out var borrowerId)) return NotFound();
+            var borrower = await Db.Borrowers.Find(b => b.Id == borrowerId).FirstOrDefaultAsync();
+            if (borrower is null) return NotFound();
+
+            // Archived merged records had their StudentId cleared; leave as-is.
+            await Db.Borrowers.UpdateOneAsync(b => b.Id == borrowerId, Builders<Borrower>.Update
+                .Set(b => b.IsArchived, false).Set(b => b.ArchivedAt, (DateTime?)null)
+                .Set(b => b.ArchivedBy, (string?)null).Set(b => b.ArchiveReason, (string?)null));
+
+            await WriteAuditAsync(AuditActions.Restore, AuditEntities.Borrower, borrowerId,
+                $"Borrower restored: {borrower.FullName} ({borrower.StudentId})");
+
+            TempData["BorrowerMessage"] = "Borrower restored.";
+            return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Index));
         }
     }
 }

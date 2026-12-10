@@ -1,4 +1,4 @@
-using AutoBooks.Data;
+﻿using AutoBooks.Data;
 using AutoBooks.Models;
 using AutoBooks.Services;
 using Microsoft.AspNetCore.Authentication;
@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Identity;
 using MongoDB.Bson;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using System.Security.Cryptography;
 using System.Text;
@@ -65,7 +67,7 @@ builder.Services
                 var db = context.HttpContext.RequestServices.GetRequiredService<MongoDBContext>();
                 var staff = await db.Users.Find(u => u.Id == staffId).FirstOrDefaultAsync();
 
-                if (staff is null || !string.Equals(staff.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                if (staff is null || staff.IsArchived || !string.Equals(staff.Status, "Active", StringComparison.OrdinalIgnoreCase))
                 {
                     await RejectAsync(context);
                     return;
@@ -123,6 +125,7 @@ builder.Services.AddSingleton<IMongoDatabase>(serviceProvider =>
 });
 
 builder.Services.AddSingleton<MongoDBContext>();
+builder.Services.AddScoped<FormTokenService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<BookLookupService>();
 builder.Services.AddDataProtection().SetApplicationName("AutoBooks");
@@ -132,8 +135,31 @@ builder.Services.AddSingleton<Microsoft.Extensions.Options.IPostConfigureOptions
 builder.Services.AddResponseCompression(options =>
 {
     options.EnableForHttps = true;
-    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Where(m => m != "video/mp4" && m != "video/webm");
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Where(m => m != "video/mp4" && m != "video/webm" && m != "video/quicktime");
 });
+
+// Rate limits (Step 5). Partition by client IP (forwarded IP is trusted above).
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+    {
+        var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var value) ? (int)value.TotalSeconds : 60;
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.Headers.RetryAfter = retryAfter.ToString();
+        context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+        await context.HttpContext.Response.WriteAsync("Too many searches. Please wait a few seconds.", token);
+    };
+    options.AddPolicy("discover-search", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        PartitionKey(httpContext), _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy("staff-search", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        PartitionKey(httpContext), _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy("isbn-lookup", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        PartitionKey(httpContext), _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
+static string PartitionKey(HttpContext httpContext)
+    => httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 if (string.Equals(Environment.GetEnvironmentVariable("ENABLE_BACKGROUND_JOBS"), "true", StringComparison.OrdinalIgnoreCase))
 {
     builder.Services.AddHostedService<OverdueMarkerService>();
@@ -176,6 +202,9 @@ using (var scope = app.Services.CreateScope())
             }
         }
     }
+
+    // formTokens TTL index (1 hour). Light one-off setup, not per request.
+    try { await scope.ServiceProvider.GetRequiredService<FormTokenService>().EnsureIndexAsync(); } catch { }
 
     // Indexes run in the background so the first request is not blocked.
     _ = Task.Run(async () =>
@@ -237,20 +266,43 @@ var forwardedOptions = new ForwardedHeadersOptions
 forwardedOptions.KnownIPNetworks.Clear();
 forwardedOptions.KnownProxies.Clear();
 app.UseForwardedHeaders(forwardedOptions);
-app.UseResponseCompression();
 
+// Errors are handled OUTSIDE response compression. If an exception escapes while the
+// compressed body is being written, the client would get a broken stream (Firefox:
+// "Content Encoding Error") and the real error would stay hidden.
 if (!app.Environment.IsDevelopment())
 {
     if (!app.Environment.IsProduction())
     {
         app.UseHsts();
     }
-    app.UseExceptionHandler("/error");
+    app.UseExceptionHandler(errorApp =>
+    {
+        errorApp.Run(async context =>
+        {
+            var error = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
+            context.RequestServices.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("AutoBooks.Errors")
+                .LogError(error, "Unhandled error on {Path}", context.Request.Path);
+
+            if (context.Response.HasStarted)
+            {
+                return;
+            }
+
+            context.Response.Clear();
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            context.Response.ContentType = "text/html; charset=utf-8";
+            await context.Response.WriteAsync("<h1>Something went wrong</h1><p>Please try again.</p>");
+        });
+    });
 }
 else
 {
     app.UseDeveloperExceptionPage();
 }
+
+app.UseResponseCompression();
 
 // Basic safety headers. Shortcut: no Content-Security-Policy, because the views
 // use inline styles; add one when the inline styles are moved to CSS files.
@@ -267,6 +319,7 @@ if (!app.Environment.IsProduction())
     app.UseHttpsRedirection();
 }
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 
 // A staff member who was given a temporary password can only reach the
@@ -284,8 +337,7 @@ app.Use(async (context, next) =>
             || path.StartsWith("/js", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("/lib", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("/media", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("/favicon", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("/AutoBooks.styles.css", StringComparison.OrdinalIgnoreCase);
+            || path.StartsWith("/favicon", StringComparison.OrdinalIgnoreCase);
 
         if (!allowed)
         {
@@ -312,6 +364,30 @@ app.MapGet("/internal/mark-overdue", async (HttpContext context) =>
     var db = context.RequestServices.GetRequiredService<MongoDBContext>();
     await OverdueMarker.MarkAsync(db);
     return Results.Ok();
+});
+
+// Versioned static assets (?v= from asp-append-version) can cache for a year;
+// other static files revalidate so updates still show up.
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? string.Empty;
+    var isStatic = path.StartsWith("/css", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/js", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/media", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/static", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/lib", StringComparison.OrdinalIgnoreCase);
+    if (isStatic && context.Request.Method == HttpMethods.Get)
+    {
+        context.Response.OnStarting(() =>
+        {
+            var hasVersion = !string.IsNullOrEmpty(context.Request.Query["v"]);
+            context.Response.Headers.CacheControl = hasVersion
+                ? "public, max-age=31536000, immutable"
+                : "public, max-age=3600";
+            return Task.CompletedTask;
+        });
+    }
+    await next();
 });
 
 app.MapStaticAssets();
